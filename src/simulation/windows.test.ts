@@ -38,7 +38,7 @@ describe("calculation jobs", () => {
     expect(duration).toBeCloseTo(result.availableSeconds, 8);
     expect(result.availableRatio).toBeGreaterThanOrEqual(0);
     expect(result.availableRatio).toBeLessThanOrEqual(1);
-    expect(report.tickSeconds).toBe(0.5);
+    expect(report.tickSeconds).toBe(0.25);
   });
 
   it("averages machine availability and computes system coverage", () => {

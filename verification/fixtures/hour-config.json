@@ -1,0 +1,148 @@
+{
+  "version": 3,
+  "star": {
+    "id": "star",
+    "kind": "star",
+    "name": "Asterion",
+    "radiusScale": 0.9269921779632568
+  },
+  "bodies": [
+    {
+      "id": "body-101",
+      "kind": "giant",
+      "name": "Asterion I",
+      "parentId": null,
+      "orbit": {
+        "radiusM": 38402.54306793213,
+        "inclinationDeg": 177.78939316609515,
+        "ascendingNodeDeg": 287.2912542240814,
+        "periodSeconds": 5342.532098496249,
+        "initialPhaseDeg": 336.19064629490276
+      },
+      "axialTiltDeg": 195.07309084226858,
+      "rotationPeriodSeconds": 110.15030970464349
+    },
+    {
+      "id": "body-102",
+      "kind": "rocky",
+      "name": "Asterion II",
+      "parentId": "body-101",
+      "orbit": {
+        "radiusM": 2580.1780819892883,
+        "inclinationDeg": 172.35380648497178,
+        "ascendingNodeDeg": 296.27515758721364,
+        "periodSeconds": 989.0842619671798,
+        "initialPhaseDeg": 217.46718090436985
+      },
+      "axialTiltDeg": 177.71487677505445,
+      "rotationPeriodSeconds": 375.1224859472457,
+      "retrogradeRotation": true
+    },
+    {
+      "id": "body-103",
+      "kind": "rocky",
+      "name": "Asterion III",
+      "parentId": null,
+      "orbit": {
+        "radiusM": 73041.7013168335,
+        "inclinationDeg": 176.88452457978482,
+        "ascendingNodeDeg": 51.064507833581644,
+        "periodSeconds": 14014.044216163687,
+        "initialPhaseDeg": 293.18397357192555
+      },
+      "axialTiltDeg": 181.91933483545117,
+      "rotationPeriodSeconds": 561.545736640915
+    },
+    {
+      "id": "body-104",
+      "kind": "rocky",
+      "name": "Asterion IV",
+      "parentId": null,
+      "orbit": {
+        "radiusM": 126854.91561889648,
+        "inclinationDeg": 173.85679052211296,
+        "ascendingNodeDeg": 92.73459334816017,
+        "periodSeconds": 32075.107009669522,
+        "initialPhaseDeg": 246.17988081002483
+      },
+      "axialTiltDeg": 181.8440480599402,
+      "rotationPeriodSeconds": 1452.7691844990466
+    }
+  ],
+  "clouds": [
+    {
+      "id": "cloud-1",
+      "slot": 1,
+      "name": "Swarm 1",
+      "radiusM": 20000.0,
+      "inclinationDeg": 45.00000482967316,
+      "ascendingNodeDeg": 90.0,
+      "color": "#60a5fa"
+    },
+    {
+      "id": "cloud-2",
+      "slot": 2,
+      "name": "Swarm 2",
+      "radiusM": 12000.0,
+      "inclinationDeg": 30.00000340285064,
+      "ascendingNodeDeg": -180.0,
+      "color": "#60a5fa"
+    }
+  ],
+  "launchers": [
+    {
+      "id": "launcher-11",
+      "name": "Ejector 11",
+      "bodyId": "body-102",
+      "latitudeDeg": -0.10149056758686092,
+      "longitudeDeg": 45.403290037220515,
+      "targetOrbitSlot": 1,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-12",
+      "name": "Ejector 12",
+      "bodyId": "body-102",
+      "latitudeDeg": 29.8991851480031,
+      "longitudeDeg": 45.34392275969553,
+      "targetOrbitSlot": 1,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-13",
+      "name": "Ejector 13",
+      "bodyId": "body-102",
+      "latitudeDeg": 59.89762123721005,
+      "longitudeDeg": 45.22556230184751,
+      "targetOrbitSlot": 2,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-14",
+      "name": "Ejector 14",
+      "bodyId": "body-102",
+      "latitudeDeg": 89.85544990036252,
+      "longitudeDeg": 1.6546527917119247e-12,
+      "targetOrbitSlot": 1,
+      "autoOrbit": true
+    },
+    {
+      "id": "launcher-15",
+      "name": "Ejector 15",
+      "bodyId": "body-102",
+      "latitudeDeg": 44.89698145624539,
+      "longitudeDeg": -44.49558361854392,
+      "targetOrbitSlot": 2,
+      "autoOrbit": true
+    },
+    {
+      "id": "launcher-16",
+      "name": "Ejector 16",
+      "bodyId": "body-102",
+      "latitudeDeg": 45.10139814939648,
+      "longitudeDeg": -134.49359811053384,
+      "targetOrbitSlot": 0,
+      "autoOrbit": true
+    }
+  ]
+}

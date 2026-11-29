@@ -28,7 +28,11 @@ export interface BodyParameters {
   parentId: string | null;
   orbit: OrbitParameters;
   axialTiltDeg: number;
+  /** Direction of the axial tilt within the orbital plane, measured from Q toward P. */
+  tiltAzimuthDeg?: number;
   rotationPeriodSeconds: number;
+  /** DSP "Reverse Rotation" bodies spin opposite to the default direction. */
+  retrogradeRotation?: boolean;
 }
 
 export interface DysonCloudOrbit {

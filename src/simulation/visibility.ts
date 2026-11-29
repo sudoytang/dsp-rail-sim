@@ -1,5 +1,5 @@
 import { cloudInsertionPoint, elevationDeg, launcherState } from "./astronomy";
-import { MAX_ELEVATION_DEG, MIN_ELEVATION_DEG } from "./constants";
+import { MAX_ELEVATION_DEG, MIN_ELEVATION_DEG, OCCLUSION_MARGIN_M } from "./constants";
 import type {
   CloudOrbitCandidate,
   DysonCloudOrbit,
@@ -11,22 +11,22 @@ import type {
   VisibilityState,
   Vec3,
 } from "./types";
-import { dot, subtract } from "./vectors";
+import { dot, normalize, subtract } from "./vectors";
 
-export function segmentIntersectsSphere(start: Vec3, end: Vec3, center: Vec3, radiusM: number): boolean {
-  const direction = subtract(end, start);
-  const offset = subtract(start, center);
-  const a = dot(direction, direction);
-  if (a === 0) return false;
-  const b = 2 * dot(offset, direction);
-  const c = dot(offset, offset) - radiusM * radiusM;
-  const discriminant = b * b - 4 * a * c;
-  if (discriminant < 0) return false;
-  const root = Math.sqrt(discriminant);
-  const first = (-b - root) / (2 * a);
-  const second = (-b + root) / (2 * a);
-  const epsilon = 1e-9;
-  return (first > epsilon && first < 1 - epsilon) || (second > epsilon && second < 1 - epsilon);
+/**
+ * Game occlusion semantics: a body blocks when its center is in front of the
+ * launcher along the aim direction (dot > 0) and the perpendicular distance from
+ * the center to the infinite ray is below radius + OCCLUSION_MARGIN_M. The game
+ * tests a ray, not the finite segment to the insertion point, and inflates every
+ * occluder by a 120 m margin.
+ */
+export function rayBlocksPoint(start: Vec3, aim: Vec3, center: Vec3, radiusM: number): boolean {
+  const offset = subtract(center, start);
+  const along = dot(offset, aim);
+  if (along <= 0) return false;
+  const perpendicularSquared = dot(offset, offset) - along * along;
+  const effective = radiusM + OCCLUSION_MARGIN_M;
+  return perpendicularSquared < effective * effective;
 }
 
 export function blockersAtPoint(
@@ -37,14 +37,12 @@ export function blockersAtPoint(
   target: Vec3,
 ): string[] {
   const blockers: string[] = [];
-  if (segmentIntersectsSphere(launcherPosition, target, state.star.center, state.star.radiusM)) {
-    blockers.push(config.star.id);
-  }
+  const aim = normalize(subtract(target, launcherPosition));
   for (const body of config.bodies) {
     if (body.id === launcherBodyId) continue;
     const bodyState = state.bodies.get(body.id);
     if (!bodyState) continue;
-    if (segmentIntersectsSphere(launcherPosition, target, bodyState.center, bodyState.radiusM)) {
+    if (rayBlocksPoint(launcherPosition, aim, bodyState.center, bodyState.radiusM)) {
       blockers.push(body.id);
     }
   }

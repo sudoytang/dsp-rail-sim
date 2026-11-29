@@ -5,3 +5,12 @@ playwright-report/
 test-results/
 *.local
 *.tsbuildinfo
+
+# Verification harness (game binaries and generated data stay local)
+verification/refs/
+verification/decompiled/
+verification/data/
+verification/harness/bin/
+verification/harness/obj/
+verification/scripts/tools/cilscan/bin/
+verification/scripts/tools/cilscan/obj/

@@ -9,6 +9,13 @@ import type {
 } from "./types";
 import { cloudBySlot, orbitCandidate, visibilityForState } from "./visibility";
 
+export interface SearchOptions {
+  /** Duration of one simulation tick in seconds. Defaults to SEARCH_TICK_SECONDS (0.25 s). */
+  tickSeconds?: number;
+  /** Candidate tests performed per tick. Defaults to 1. */
+  searchesPerTick?: number;
+}
+
 export class LaunchSimulation {
   readonly config: SimulationConfig;
   readonly startSeconds: number;
@@ -16,11 +23,15 @@ export class LaunchSimulation {
   private lastTickIndex: number;
   private lastSystem: SystemState;
   private lastSystemTime: number;
+  private readonly tickSeconds: number;
+  private readonly searchesPerTick: number;
 
-  constructor(config: SimulationConfig, startSeconds = 0, launcherIds?: string[]) {
+  constructor(config: SimulationConfig, startSeconds = 0, launcherIds?: string[], options?: SearchOptions) {
     this.config = config;
     this.startSeconds = startSeconds;
-    this.lastTickIndex = Math.ceil(startSeconds / SEARCH_TICK_SECONDS) - 1;
+    this.tickSeconds = options?.tickSeconds ?? SEARCH_TICK_SECONDS;
+    this.searchesPerTick = Math.max(1, Math.round(options?.searchesPerTick ?? 1));
+    this.lastTickIndex = Math.ceil(startSeconds / this.tickSeconds) - 1;
     const system = systemState(config, startSeconds);
     this.lastSystem = system;
     this.lastSystemTime = startSeconds;
@@ -31,10 +42,10 @@ export class LaunchSimulation {
   }
 
   advanceTo(timeSeconds: number): void {
-    const targetTick = Math.floor((timeSeconds + 1e-9) / SEARCH_TICK_SECONDS);
+    const targetTick = Math.floor((timeSeconds + 1e-9) / this.tickSeconds);
     while (this.lastTickIndex < targetTick) {
       this.lastTickIndex += 1;
-      this.processTick(this.lastTickIndex * SEARCH_TICK_SECONDS);
+      this.processTick(this.lastTickIndex * this.tickSeconds);
     }
   }
 
@@ -74,10 +85,12 @@ export class LaunchSimulation {
     for (const launcher of this.config.launchers) {
       const state = this.states.get(launcher.id);
       if (!state) continue;
-      stepFiringState(this.config, launcher, state, (slot) => {
-        const cloud = cloudBySlot(this.config, slot);
-        return cloud ? orbitCandidate(this.config, system, launcher, cloud).available : false;
-      });
+      for (let step = 0; step < this.searchesPerTick; step += 1) {
+        stepFiringState(this.config, launcher, state, (slot) => {
+          const cloud = cloudBySlot(this.config, slot);
+          return cloud ? orbitCandidate(this.config, system, launcher, cloud).available : false;
+        });
+      }
     }
   }
 }

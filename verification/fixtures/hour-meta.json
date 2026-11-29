@@ -1,0 +1,8 @@
+{
+  "setupTick": 105039,
+  "source": "Asterion system, 1-hour run, t=840-960 s excerpt (all launchers mixed availability)",
+  "windowSeconds": [
+    840,
+    960
+  ]
+}

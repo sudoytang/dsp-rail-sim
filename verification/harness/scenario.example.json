@@ -1,0 +1,65 @@
+{
+  "enabled": true,
+  "speed": 10,
+  "durationSeconds": 3600,
+  "logEveryTicks": 6,
+  "quitWhenDone": true,
+  "clouds": [
+    {
+      "slot": 1,
+      "radiusM": 20000,
+      "inclinationDeg": 45,
+      "ascendingNodeDeg": 0
+    },
+    {
+      "slot": 2,
+      "radiusM": 12000,
+      "inclinationDeg": -30,
+      "ascendingNodeDeg": 90
+    }
+  ],
+  "ejectors": [
+    {
+      "dirX": 1.0,
+      "dirY": 0.0,
+      "dirZ": 0.0,
+      "targetOrbitSlot": 1,
+      "autoOrbit": false
+    },
+    {
+      "dirX": 0.866,
+      "dirY": 0.5,
+      "dirZ": 0.0,
+      "targetOrbitSlot": 1,
+      "autoOrbit": false
+    },
+    {
+      "dirX": 0.5,
+      "dirY": 0.866,
+      "dirZ": 0.0,
+      "targetOrbitSlot": 2,
+      "autoOrbit": false
+    },
+    {
+      "dirX": 0.0,
+      "dirY": 1.0,
+      "dirZ": 0.0,
+      "targetOrbitSlot": 1,
+      "autoOrbit": true
+    },
+    {
+      "dirX": 0.0,
+      "dirY": 0.7071,
+      "dirZ": 0.7071,
+      "targetOrbitSlot": 2,
+      "autoOrbit": true
+    },
+    {
+      "dirX": -0.7071,
+      "dirY": 0.7071,
+      "dirZ": 0.0,
+      "targetOrbitSlot": 0,
+      "autoOrbit": true
+    }
+  ]
+}

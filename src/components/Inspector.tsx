@@ -43,6 +43,8 @@ export function Inspector() {
             <NumberField label="Axial tilt" value={body.axialTiltDeg} suffix="°" step={0.1} onChange={(value) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.axialTiltDeg = value; })} />
             <NumberField label="Rotation period" value={body.rotationPeriodSeconds} suffix="s" min={0.001} step={10} onChange={(value) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.rotationPeriodSeconds = value; })} />
           </div>
+          <NumberField label="Tilt azimuth" value={body.tiltAzimuthDeg ?? 0} suffix="°" step={0.1} onChange={(value) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.tiltAzimuthDeg = value; })} />
+          <label className="toggle-row"><input type="checkbox" checked={body.retrogradeRotation ?? false} onChange={(event) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.retrogradeRotation = event.target.checked; })} /><span>Reverse rotation</span></label>
           <p className="field-note">Tilt is measured from the body's orbital normal. Initial rotation phase is 0°.</p>
           <button className="button danger" onClick={deleteSelected}>Delete {body.parentId ? "satellite" : "body"}</button>
         </>

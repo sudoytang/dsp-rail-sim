@@ -55,12 +55,16 @@ export function cloudInsertionPoint(cloud: DysonCloudOrbit, launcherPosition: Ve
 export function bodyState(body: BodyParameters, center: Vec3, timeSeconds: number): BodyState {
   const basis = orbitalBasis(body.orbit.inclinationDeg, body.orbit.ascendingNodeDeg);
   const tilt = degreesToRadians(body.axialTiltDeg);
+  const azimuth = degreesToRadians(body.tiltAzimuthDeg ?? 0);
+  const tiltDirection = add(scale(basis.q, Math.cos(azimuth)), scale(basis.p, Math.sin(azimuth)));
   const axis = normalize(
-    add(scale(basis.normal, Math.cos(tilt)), scale(basis.q, Math.sin(tilt))),
+    add(scale(basis.normal, Math.cos(tilt)), scale(tiltDirection, Math.sin(tilt))),
   );
-  const equatorX = basis.p;
+  // The equator frame must stay orthonormal for any tilt azimuth: project P onto the plane normal to the axis.
+  const equatorX = normalize(subtract(basis.p, scale(axis, dot(basis.p, axis))));
   const equatorY = cross(axis, equatorX);
-  const spin = (TAU * timeSeconds) / body.rotationPeriodSeconds;
+  const spinDirection = body.retrogradeRotation ? -1 : 1;
+  const spin = (spinDirection * TAU * timeSeconds) / body.rotationPeriodSeconds;
   return {
     id: body.id,
     center,

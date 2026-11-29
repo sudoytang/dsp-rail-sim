@@ -62,6 +62,7 @@ function ObjectParametersForm({ kind, parent, onClose }: { kind: NewObjectKind; 
   const [phase, setPhase] = useState(0);
   const [tilt, setTilt] = useState(0);
   const [rotation, setRotation] = useState(600);
+  const [retrograde, setRetrograde] = useState(false);
   const [color, setColor] = useState("#60a5fa");
   const [error, setError] = useState<string | null>(null);
   const nextSlot = nextAvailableSlot(useAppStore.getState().config.clouds.map((cloud) => cloud.slot));
@@ -93,6 +94,7 @@ function ObjectParametersForm({ kind, parent, onClose }: { kind: NewObjectKind; 
         orbit: { radiusM, inclinationDeg: inclination, ascendingNodeDeg: node, periodSeconds: period, initialPhaseDeg: phase },
         axialTiltDeg: tilt,
         rotationPeriodSeconds: rotation,
+        retrogradeRotation: retrograde,
       });
     }
     onClose();
@@ -108,6 +110,7 @@ function ObjectParametersForm({ kind, parent, onClose }: { kind: NewObjectKind; 
       </div>
       {kind !== "cloud" && <div className="field-pair"><NumberField label="Orbital period" value={period} suffix="s" min={0.001} step={0.001} onChange={setPeriod} /><NumberField label="Initial orbit phase" value={phase} suffix="°" step={0.1} onChange={setPhase} /></div>}
       {kind !== "cloud" && <div className="field-pair"><NumberField label="Axial tilt" value={tilt} suffix="°" step={0.1} onChange={setTilt} /><NumberField label="Rotation period" value={rotation} suffix="s" min={0.001} step={0.001} onChange={setRotation} /></div>}
+      {kind !== "cloud" && <label className="toggle-row"><input type="checkbox" checked={retrograde} onChange={(event) => setRetrograde(event.target.checked)} /><span>Reverse rotation</span></label>}
       {kind === "cloud" && <><label className="field"><span>Display color</span><input className="color-input" type="color" value={color} onChange={(event) => setColor(event.target.value)} /></label><p className="dialog-note">Assigns Dyson Swarm orbit {nextSlot || "—"} of 20.</p></>}
       {kind !== "cloud" && <p className="dialog-note">Fixed body radius: {kind === "giant" && !parent ? "800 m" : "200 m"}. Initial rotation phase: 0°.</p>}
       {error && <p className="dialog-error" role="alert">{error}</p>}

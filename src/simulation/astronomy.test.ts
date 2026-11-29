@@ -28,6 +28,31 @@ describe("orbital mechanics", () => {
     expectVector(cloudPoint(cloud, 90), [0, 0, -10]);
   });
 
+  it("reverses surface motion for retrograde rotation", () => {
+    const config = createDefaultConfig();
+    const body = config.bodies[0];
+    body.orbit.inclinationDeg = 0;
+    body.orbit.ascendingNodeDeg = 0;
+    body.axialTiltDeg = 0;
+    body.rotationPeriodSeconds = 100;
+    const prograde = surfaceDirection(systemState(config, 25).bodies.get(body.id)!, 0, 0);
+    expectVector(prograde, [0, 1, 0]);
+    body.retrogradeRotation = true;
+    const retrograde = surfaceDirection(systemState(config, 25).bodies.get(body.id)!, 0, 0);
+    expectVector(retrograde, [0, -1, 0]);
+  });
+
+  it("turns the axial tilt toward the configured azimuth", () => {
+    const config = createDefaultConfig();
+    const body = config.bodies[0];
+    body.orbit.inclinationDeg = 0;
+    body.orbit.ascendingNodeDeg = 0;
+    body.axialTiltDeg = 90;
+    body.tiltAzimuthDeg = 90; // toward P, i.e. +X for this equatorial orbit
+    const state = systemState(config, 0).bodies.get(body.id)!;
+    expectVector(state.axis, [1, 0, 0]);
+  });
+
   it("builds the unique tangential insertion point", () => {
     const cloud = createDefaultConfig().clouds[0];
     cloud.inclinationDeg = 0;

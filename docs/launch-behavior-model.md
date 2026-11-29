@@ -76,19 +76,23 @@ Only the insertion point is checked for elevation and occlusion. The simulator n
 An orbit is valid for a launcher at a simulation tick when both conditions hold for its insertion point:
 
 - `5° ≤ elevation ≤ 60°`.
-- The finite segment from the launcher to the insertion point does not intersect the star or any other spherical body.
+- No other body blocks the aim. A body blocks when its center lies in front of the launcher along the aim direction and the perpendicular distance from the center to that ray is less than the body radius plus `120 m`. The star is never an occluder, and the launcher's own body is not an occluder. Dyson Swarm rings do not occlude each other.
 
-The launcher's own body is not an occluder. Dyson Swarm rings do not occlude each other.
+## Body rotation direction and axial tilt
+
+DSP generates "Reverse Rotation" bodies that spin opposite to the default direction. Each body rotates in the default direction unless `retrogradeRotation` is set, in which case the spin angle is negated: the same rotation period applies in the opposite direction, and the surface position at `t = 0` is unchanged.
+
+The axial tilt is measured from the orbital normal. By default it leans toward `Q`; `tiltAzimuthDeg` rotates that lean within the orbital plane, measured from `Q` toward `P`. The equator frame is kept orthonormal for any tilt azimuth, so surface coordinates stay well-defined.
 
 ## Global search clock
 
 Auto Orbit search runs on global simulation ticks:
 
 ```text
-0.0 s, 0.5 s, 1.0 s, 1.5 s, ...
+0.0 s, 0.25 s, 0.5 s, 0.75 s, ...
 ```
 
-One orbit candidate is tested per tick. The global tick grid does not restart when an EM-Rail Ejector loses its current orbit.
+One orbit candidate is tested per tick, which matches the game's throughput of two tests per 0.5 s (the explicit target and the advancing candidate alternating). The global tick grid does not restart when an EM-Rail Ejector loses its current orbit.
 
 ## Firing-state machine
 
@@ -144,9 +148,9 @@ The current orbit only changes when it first becomes invalid and a subsequent se
 Availability is stateful. It is not sufficient to evaluate each timestamp independently.
 
 - Each CALC run initializes its EM-Rail Ejector states at the run interval start.
-- Search ticks are aligned to the global 0.5-second grid.
+- Search ticks are aligned to the global 0.25-second grid.
 - EM-Rail Ejector availability between ticks is treated as constant.
-- Window boundaries therefore have 0.5-second resolution.
+- Window boundaries therefore have 0.25-second resolution.
 - Per-EM-Rail Ejector available time is the total time its state machine has a valid current orbit.
 - Aggregate machine availability is the arithmetic mean of all selected EM-Rail Ejectors' available ratios.
 - System coverage is the fraction of time at least one selected EM-Rail Ejector is available.
@@ -176,8 +180,10 @@ An EM-Rail Ejector using Auto Orbit counts toward exactly one Dyson Swarm at a t
 ## Precision and limitations
 
 - Solar Sail flight time is not simulated.
-- Sail inventory, power, and firing rate are not simulated.
-- The 0.5-second state machine is an approximation of the game's two searches per second.
-- Occlusion uses spherical bodies and finite line segments.
+- Sail inventory, power, and firing rate are not simulated. The game charges for `2 s` and cools down for `1 s` between sails, so a continuously available EM-Rail Ejector fires 20 sails per minute.
+- The game tests the explicit target and the next candidate separately every `0.5 s`, with a per-ejector phase offset. The simulator alternates the same two tests on a global `0.25 s` grid, so the test sequence rate matches the game while window boundaries can still differ by up to `0.25 s` per launcher due to the missing per-ejector phase.
+- Initialization does not reproduce the game's search-tick delay of up to `0.5 s` after a target is set.
+- Occlusion uses spherical bodies, an infinite ray, and a `120 m` margin, and checks every body in the system. The game only checks bodies numbered up to two past the launcher's own body.
+- Launcher positions use the surface point. The game measures from the muzzle, a few meters above the surface.
 - Atmospheric effects and terrain are not modeled.
 - When configuration changes, live state is reset and CALC results become outdated.

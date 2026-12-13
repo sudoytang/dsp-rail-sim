@@ -73,6 +73,8 @@ export function validateConfig(config: SimulationConfig): string[] {
         !Number.isFinite(launcher.longitudeDeg) || typeof launcher.autoOrbit !== "boolean") {
       errors.push(`${launcher.name} has invalid coordinates or orbit mode.`);
     }
+    if (launcher.gameId !== undefined && (!Number.isSafeInteger(launcher.gameId) || launcher.gameId <= 0))
+      errors.push("Invalid factory-local ejector ID.");
     const launcherBody = config.bodies.find((body) => body.id === launcher.bodyId);
     if (!launcherBody || launcherBody.kind !== "rocky") {
       errors.push(`${launcher.name} must be placed on a terrestrial body.`);

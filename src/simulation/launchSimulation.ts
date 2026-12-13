@@ -24,13 +24,16 @@ export class LaunchSimulation {
   private lastTickIndex: number;
   private lastSystem: SystemState;
   private lastSystemTime: number;
-  private readonly tickSeconds: number;
+  readonly tickSeconds: number;
+  readonly detailed: boolean;
+  private readonly gameIds = new Map<string, number>();
   private readonly searchesPerTick: number;
 
   constructor(config: SimulationConfig, startSeconds = 0, launcherIds?: string[], options?: SearchOptions) {
     this.config = config;
     this.startSeconds = startSeconds;
-    this.tickSeconds = options?.tickSeconds ?? SEARCH_TICK_SECONDS;
+    this.detailed = config.epochTick !== undefined && options?.tickSeconds === undefined;
+    this.tickSeconds = options?.tickSeconds ?? (this.detailed ? 1 / GAME_TICKS_PER_SECOND : SEARCH_TICK_SECONDS);
     this.searchesPerTick = Math.max(1, Math.round(options?.searchesPerTick ?? 1));
     gameTick(startSeconds);
     if (!Number.isFinite(this.tickSeconds) || this.tickSeconds <= 0 || !Number.isFinite(this.searchesPerTick)) {
@@ -41,7 +44,14 @@ export class LaunchSimulation {
     this.lastSystem = system;
     this.lastSystemTime = startSeconds;
     const included = launcherIds ? new Set(launcherIds) : null;
+    const nextId = new Map<string, number>();
     for (const launcher of config.launchers) {
+      if (launcher.gameId) nextId.set(launcher.bodyId, Math.max(nextId.get(launcher.bodyId) ?? 0, launcher.gameId));
+    }
+    for (const launcher of config.launchers) {
+      const id = launcher.gameId ?? (nextId.get(launcher.bodyId) ?? 0) + 1;
+      nextId.set(launcher.bodyId, Math.max(id, nextId.get(launcher.bodyId) ?? 0));
+      this.gameIds.set(launcher.id, id);
       if (included && !included.has(launcher.id)) continue;
       this.launchers.set(launcher.id, launcher);
       this.states.set(launcher.id, initialFiringState(config, launcher, system));
@@ -101,12 +111,62 @@ export class LaunchSimulation {
     for (const launcher of this.launchers.values()) {
       const state = this.states.get(launcher.id);
       if (!state) continue;
+      if (this.detailed) {
+        const tick = this.lastTickIndex;
+        updateMachine(this.config, system, launcher, state, this.gameIds.get(launcher.id)!, tick);
+        continue;
+      }
       for (let step = 0; step < this.searchesPerTick; step += 1) {
         stepFiringState(this.config, launcher, state, (slot) => {
           const cloud = cloudBySlot(this.config, slot);
           return cloud ? orbitCandidate(this.config, system, launcher, cloud).available : false;
         });
       }
+    }
+  }
+}
+
+// Full power, unproliferated sails. Harness fills the magazine after the first update.
+function updateMachine(config: SimulationConfig, system: SystemState, launcher: LauncherParameters,
+  state: LauncherFiringState, id: number, tick: number) {
+  const epoch = config.epochTick!;
+  const aim = state.aimY ?? 0;
+  state.outletHeight = 2.6 + 2.8 / Math.max(.1, Math.sqrt(1 - aim * aim));
+  if (tick === 0) {
+    state.currentOrbitSlot = state.nextCandidateSlot = launcher.targetOrbitSlot;
+    state.searchingForOrbit = false;
+    state.shots = 0;
+    return;
+  }
+  if (launcher.autoOrbit && state.searchingForOrbit) {
+    const phase = (epoch + tick - id % 30 + 30) % 30;
+    if (phase === 0) state.currentOrbitSlot = launcher.targetOrbitSlot;
+    if (phase === 15) {
+      state.nextCandidateSlot = nextConfiguredSlot(config, state.nextCandidateSlot);
+      state.currentOrbitSlot = state.nextCandidateSlot;
+    }
+  }
+  const orbit = cloudBySlot(config, state.currentOrbitSlot);
+  const candidate = orbit && orbitCandidate(config, system, launcher, orbit, state.outletHeight);
+  state.searchingForOrbit = launcher.autoOrbit && !candidate?.available;
+  if (state.searchingForOrbit) state.currentOrbitSlot = 0;
+  const elevation = state.searchingForOrbit ? 0 : candidate?.elevationDeg ?? 0;
+  state.aimY = .9 * aim + .1 * Math.sin(elevation * Math.PI / 180);
+
+  // An interrupted charge drains proportionally at twice the charging speed.
+  if (!candidate?.available && state.charge) {
+    state.cooldown = state.charge / 2;
+    state.charge = 0;
+  }
+  if (state.cooldown) {
+    state.cooldown = Math.max(0, state.cooldown - 1);
+  } else if (candidate?.available && tick > 1) {
+    state.charge = (state.charge ?? 0) + 1;
+    if (state.charge === 120) {
+      state.shots = (state.shots ?? 0) + 1;
+      state.lastShotTick = epoch + tick;
+      state.charge = 0;
+      state.cooldown = 60;
     }
   }
 }

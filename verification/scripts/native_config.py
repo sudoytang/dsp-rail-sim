@@ -36,7 +36,7 @@ def convert(records):
             identity = f"launcher-{planet}-{e['ejectorId']}"
             if e.get("groupId"):
                 identity = f"group-{planet}-{e['groupId']}-{e['groupIndex']}"
-            launchers.append(dict(id=identity, name=f"{planet} / {e['ejectorId']}",
+            launchers.append(dict(id=identity, gameId=e["ejectorId"], name=f"{planet} / {e['ejectorId']}",
                                   bodyId=f"body-{planet}", latitudeDeg=e["latitudeDeg"], longitudeDeg=e["longitudeDeg"],
                                   targetOrbitSlot=e["targetOrbitSlot"], autoOrbit=e["autoOrbit"]))
     return dict(version=3, epochTick=primary["setupTick"],

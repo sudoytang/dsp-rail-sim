@@ -40,7 +40,7 @@ export function CalcDialog({ onClose, onApply }: { onClose: () => void; onApply:
           {config.launchers.length === 0 && <p className="empty-state">Add an Ejector in the system editor first.</p>}
         </div>
         <div className="field-pair"><NumberField label="Interval start" value={start} suffix="s" step={10} onChange={setStart} /><NumberField label="Interval end" value={end} suffix="s" step={10} onChange={setEnd} /></div>
-        <p className="dialog-note">Search and window resolution is fixed to the 0.25 s search interval.</p>
+        <p className="dialog-note">{config.epochTick === undefined ? "Legacy · 0.25 s search interval" : "60 ticks/s · full power and continuous standard sail supply"}</p>
         {error && <p className="dialog-error" role="alert">{error}</p>}
         <div className="dialog-actions"><button type="button" className="button secondary" onClick={onClose}>Cancel</button><button type="submit" className="button primary" disabled={entries.length === 0}>Apply</button></div>
       </form>

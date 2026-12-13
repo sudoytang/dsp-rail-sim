@@ -1,5 +1,4 @@
-import { SEARCH_TICK_SECONDS } from "./constants";
-import { LaunchSimulation, nextTick } from "./launchSimulation";
+import { LaunchSimulation } from "./launchSimulation";
 import type { CalcJob, CalcReport, LaunchWindow, SimulationConfig } from "./types";
 import { gameTick } from "./constants";
 
@@ -51,8 +50,10 @@ export function* scanCalcJob(config: SimulationConfig, job: CalcJob): Generator<
     if (status.available && status.orbitSlot !== 0) usage[status.orbitSlot] = 0;
     return usage;
   });
-  let tick = nextTick(job.startSeconds);
-  if (tick <= job.startSeconds + 1e-9) tick += SEARCH_TICK_SECONDS;
+  const baseline = job.entries.map(e => simulation.stateFor(e.launcherId).shots ?? 0);
+  const interval = simulation.tickSeconds;
+  let index = Math.floor(job.startSeconds / interval + 1e-9) + 1;
+  let tick = index * interval;
   yield time / job.endSeconds;
 
   while (tick <= job.endSeconds + 1e-9) {
@@ -71,7 +72,7 @@ export function* scanCalcJob(config: SimulationConfig, job: CalcJob): Generator<
     if (covered !== coverage.previous) transition(coverage, time, covered);
     yield time / job.endSeconds;
     if (time >= job.endSeconds) break;
-    tick += SEARCH_TICK_SECONDS;
+    tick = ++index * interval;
   }
 
   if (job.endSeconds > time) {
@@ -94,12 +95,13 @@ export function* scanCalcJob(config: SimulationConfig, job: CalcJob): Generator<
     coverageWindows: coverage.windows,
     launchers: job.entries.map((entry, index) => ({
       launcherId: entry.launcherId,
+      shots: simulation.detailed ? (simulation.stateFor(entry.launcherId).shots ?? 0) - baseline[index] : undefined,
       availableSeconds: accumulators[index].availableSeconds,
       availableRatio: accumulators[index].availableSeconds / duration,
       windows: accumulators[index].windows,
       orbitUsageSeconds: orbitUsage[index],
     })),
-    tickSeconds: SEARCH_TICK_SECONDS,
+    tickSeconds: interval,
   };
 }
 

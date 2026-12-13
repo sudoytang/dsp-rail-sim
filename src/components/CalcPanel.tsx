@@ -164,9 +164,9 @@ function CalcResults({ job, report }: { job: CalcJob; report: CalcReport }) {
           .slice(0, 3)
           .map(([slot, seconds]) => `O${slot} ${formatDuration(seconds)}`)
           .join(" · ");
-        return <div className="individual-result" key={result.launcherId}><div><strong>{launcher?.name ?? "Deleted Ejector"}</strong><span>{formatPercent(result.availableRatio)}</span></div><small>{formatDuration(result.availableSeconds)} · {result.windows.length} windows{usedOrbits ? ` · ${usedOrbits}` : ""}</small><div className="individual-bar"><span style={{ width: `${result.availableRatio * 100}%` }} /></div></div>;
+        return <div className="individual-result" key={result.launcherId}><div><strong>{launcher?.name ?? "Deleted Ejector"}</strong><span>{formatPercent(result.availableRatio)}</span></div>{result.shots !== undefined && <small>{result.shots} sails · {(result.shots * 60 / (report.endSeconds - report.startSeconds)).toFixed(2)} / min</small>}<small>{formatDuration(result.availableSeconds)} · {result.windows.length} windows{usedOrbits ? ` · ${usedOrbits}` : ""}</small><div className="individual-bar"><span style={{ width: `${result.availableRatio * 100}%` }} /></div></div>;
       })}</div>
-      <p className="field-note">{job.name} · Numerical result · {report.tickSeconds}s simulation tick</p>
+      <p className="field-note">{job.name} · Numerical result · {Math.round(1 / report.tickSeconds)} updates/s</p>
     </div>
   );
 }

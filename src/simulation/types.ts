@@ -48,6 +48,7 @@ export interface DysonCloudOrbit {
 }
 
 export interface LauncherParameters {
+  gameId?: number;
   id: string;
   name: string;
   bodyId: string;
@@ -104,6 +105,12 @@ export interface CloudOrbitCandidate {
 }
 
 export interface LauncherFiringState {
+  aimY?: number;
+  outletHeight?: number;
+  charge?: number;
+  cooldown?: number;
+  shots?: number;
+  lastShotTick?: number;
   currentOrbitSlot: number;
   searchAnchorSlot: number;
   nextCandidateSlot: number;
@@ -139,6 +146,7 @@ export interface CalcJob {
 }
 
 export interface LauncherCalcReport {
+  shots?: number;
   launcherId: string;
   availableSeconds: number;
   availableRatio: number;

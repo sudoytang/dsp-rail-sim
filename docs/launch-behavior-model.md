@@ -187,3 +187,14 @@ An EM-Rail Ejector using Auto Orbit counts toward exactly one Dyson Swarm at a t
 - Launcher positions use the surface point. The game measures from the muzzle, a few meters above the surface.
 - Atmospheric effects and terrain are not modeled.
 - When configuration changes, live state is reset and CALC results become outdated.
+
+## Native 60 Hz mode
+
+DSP epoch scenes replay every game tick. IDs are factory-local and set search phase.
+An unassigned ID gets the next number on its own body before CALC selection.
+The controlled experiment assumes full power, standard sails refilled after the first
+update, 120 ticks to charge and 60 to cool down. Interrupted charging drains proportionally.
+Counts are shot events in (start, end]. Availability windows use [start, end).
+The original fitted fixtures still run the 0.25 s approximation described above.
+For the AngelStern recording, angel-shots.csv contains planet ID, local machine ID,
+absolute tick and orbit from each factory's shots.csv. Only those columns are compared.

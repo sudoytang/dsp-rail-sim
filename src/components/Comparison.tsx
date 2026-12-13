@@ -28,7 +28,7 @@ export function Comparison({ onClose }: { onClose: () => void }) {
             return <tr key={key} className={key === base.key ? "reference" : ""}>
               <td><label><input type="radio" name="reference" checked={key === base.key} onChange={() => setBaseline(key)}/> {job.name}</label>
                 <small>{report.completedAt ? new Date(report.completedAt).toLocaleString() : "Earlier run"}</small>
-                <small>{report.launchers.length} machines · {formatDuration(report.startSeconds)} – {formatDuration(report.endSeconds)}</small>
+                <small>{report.launchers.length} {report.launchers.length === 1 ? "machine" : "machines"} · {formatDuration(report.startSeconds)} – {formatDuration(report.endSeconds)}</small>
               </td>
               <td>{formatPercent(report.aggregateRatio)}</td>
               <td>{key === base.key ? "—" : (diff > 0 ? "+" : "") + diff.toFixed(2)}</td>

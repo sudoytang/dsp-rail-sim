@@ -29,6 +29,12 @@ export function rayBlocksPoint(start: Vec3, aim: Vec3, center: Vec3, radiusM: nu
   return perpendicularSquared < effective * effective;
 }
 
+export function canOcclude(config: SimulationConfig, hostId: string, otherId: string): boolean {
+  if (hostId === otherId) return false;
+  if (config.epochTick === undefined || !/^body-\d+$/.test(hostId) || !/^body-\d+$/.test(otherId)) return true;
+  return Number(otherId.slice(5)) <= Number(hostId.slice(5)) + 2;
+}
+
 export function blockersAtPoint(
   config: SimulationConfig,
   state: SystemState,
@@ -39,9 +45,7 @@ export function blockersAtPoint(
   const blockers: string[] = [];
   const aim = normalize(subtract(target, launcherPosition));
   for (const body of config.bodies) {
-    if (body.id === launcherBodyId) continue;
-    if (config.epochTick !== undefined && /^body-\d+$/.test(launcherBodyId) && /^body-\d+$/.test(body.id) &&
-        Number(body.id.slice(5)) > Number(launcherBodyId.slice(5)) + 2) continue;
+    if (!canOcclude(config, launcherBodyId, body.id)) continue;
     const bodyState = state.bodies.get(body.id);
     if (!bodyState) continue;
     if (rayBlocksPoint(launcherPosition, aim, bodyState.center, bodyState.radiusM)) {

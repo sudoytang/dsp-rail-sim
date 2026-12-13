@@ -48,7 +48,7 @@ export function* scanAtlas(request: AtlasRequest): Generator<number, Site[]> {
   }));
   const duration = years * period;
   // Preview keeps the historical 4 Hz search model. Detailed scans follow CALC exactly.
-  const options = request.precise ? undefined : { tickSeconds: SEARCH_TICK_SECONDS };
+  const options = { checkpoints: false, tickSeconds: request.precise ? undefined : SEARCH_TICK_SECONDS };
   const simulation = new LaunchSimulation({ ...config, launchers }, 0, undefined, options);
   const interval = simulation.tickSeconds;
   const steps = Math.ceil(duration / interval);

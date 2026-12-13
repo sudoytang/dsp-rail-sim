@@ -71,6 +71,10 @@ export function Atlas({ onClose }: { onClose: () => void }) {
     task.onerror = e => { if (worker.current === task) { stop(); setResult({ error: e.message }); } };
     task.postMessage({ config, bodyId, spacing, years, slot, precise });
   };
+  const body = bodies.find(b => b.id === bodyId)!;
+  const duration = stellarYear(config, bodyId) * years;
+  const rotations = duration / body.rotationPeriodSeconds;
+  const offset = Math.abs(rotations - Math.round(rotations)) * 360;
   return <Modal title="Surface availability" eyebrow="PLANET ATLAS" wide onClose={onClose}>
     <div className="atlas">
       <fieldset disabled={!!running} onChange={() => setResult(null)}>
@@ -90,11 +94,12 @@ export function Atlas({ onClose }: { onClose: () => void }) {
         {config.epochTick !== undefined && <label className="atlas-precise"><input type="checkbox" checked={precise}
           onChange={e => setPrecise(e.target.checked)}/> Match CALC · 60 Hz, slower</label>}
       </fieldset>
-      <p>{precise ? "Detailed scan" : "4 Hz preview · approximate search"} · From t = 0 · {(stellarYear(config,bodyId) * years / 60).toFixed(1)} min. One year follows the orbit around the star, using the parent for moons. Finite sample · {config.epochTick === undefined ? "legacy coordinates" : "DSP globe coordinates"}.</p>
+      <p>{precise ? "Detailed scan · 60 Hz" : "4 Hz preview · approximate search"} · From t = 0 · {(duration / 60).toFixed(1)} min · {config.epochTick === undefined ? "legacy coordinates" : "DSP globe coordinates"}</p>
+      <p>{body.parentId ? "Year follows the parent’s orbit around the star." : "Year follows this planet’s orbit around the star."} {rotations.toFixed(2)} rotations, ending {offset.toFixed(1)}° from the initial spin phase. Other bodies may still be out of phase.</p>
       {result && "sites" in result && <Surface sites={result.sites} spacing={spacing}/>}
       {result && "error" in result && <p role="alert">{result.error}</p>}
       <div className="atlas-actions">
-        {result && "progress" in result && <progress max={1} value={result.progress} />}
+        {result && "progress" in result && <><progress aria-label="Map progress" max={1} value={result.progress} />{percent(result.progress)}</>}
         <button className="button primary" onClick={running ? () => {stop(); setResult(null);} : start}>{running ? "Cancel scan" : "Calculate map"}</button>
       </div>
     </div>

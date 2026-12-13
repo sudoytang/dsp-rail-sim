@@ -31,7 +31,7 @@ export function validateCalcJob(config: SimulationConfig, job: CalcJob): void {
 export function* scanCalcJob(config: SimulationConfig, job: CalcJob): Generator<number, CalcReport, void> {
   validateCalcJob(config, job);
   const duration = job.endSeconds - job.startSeconds;
-  const simulation = new LaunchSimulation(config, 0, job.entries.map((entry) => entry.launcherId));
+  const simulation = new LaunchSimulation(config, 0, job.entries.map((entry) => entry.launcherId), { checkpoints: false });
   // Intervals are slices of one continuous history. Yield during warm-up for cancellation.
   for (let t = 0; t < job.startSeconds; t += 30) {
     simulation.advanceTo(t);

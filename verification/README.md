@@ -149,3 +149,25 @@ The pi fixture is the 120 s all-solid run for seed 31415926 (239 shots).
 Both use the full-power Harness setup. Together with the 372-shot AngelStern
 run, native.test.ts compares 743 events, the end state after rewinding and
 the machine totals from CALC. More seeds are needed before generalizing.
+
+## Surface atlas checks
+
+Run `node verification/scripts/benchmark-atlas.mjs` from the repository root.
+This compares the 4 Hz preview with 60 Hz CALC on 62 independent positions
+(30° grid, one stellar year, automatic orbit, no preferred slot, factory ID 1).
+The difference measures preview error relative to this model, not ground truth.
+Mean is per grid point, not weighted by surface area. Local Node 22 example:
+
+| Body | Preview ms | Detailed ms | Mean abs. diff (pp) | Max abs. diff (pp) |
+| --- | ---: | ---: | ---: | ---: |
+| AngelStern I | 106 | 1187 | 0.221 | 0.400 |
+| AngelStern III | 340 | 4940 | 0.063 | 0.104 |
+| AngelStern IV | 1293 | 19658 | 0.045 | 0.083 |
+| ι Comae Berenices I | 83 | 1191 | 0.204 | 0.366 |
+| ι Comae Berenices III | 347 | 4902 | 0.125 | 0.236 |
+| ι Comae Berenices IV | 349 | 5064 | 0.132 | 0.219 |
+
+Timings depend on hardware. Longer years, finer grids and multiple revolutions
+can take minutes. The two-half comparison describes variation across the
+observation window. An exact recurring configuration would also require
+commensurate rotation, satellite and occluder periods and matching machine state.

@@ -139,3 +139,13 @@ the star, then choose Apply Harness groups. The current world supplies the epoch
 and planets. Only the orbits and placements are replaced after confirmation.
 The stable key is planet ID, group ID and zero-based group index. Runtime ejector
 numbers are local to each factory.
+
+## Native shot replays
+
+Run `python verification/scripts/extract_shots.py RESULT_DIRECTORY NEW_FIXTURE_DIRECTORY`.
+Only the initial world, recording metadata and observed event keys are retained.
+The grouped fixture is the 60 s groups.example.json run (132 shots).
+The pi fixture is the 120 s all-solid run for seed 31415926 (239 shots).
+Both use the full-power Harness setup. Together with the 372-shot AngelStern
+run, native.test.ts compares 743 events, the end state after rewinding and
+the machine totals from CALC. More seeds are needed before generalizing.

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { scanCalcJob } from "../src/simulation/windows";
 import { LaunchSimulation } from "../src/simulation/launchSimulation";
 import { expect, it } from "vitest";
 import { systemState, surfaceDirection } from "../src/simulation/astronomy";
@@ -28,21 +29,45 @@ it("keeps game longitude independent of the initial spin phase", () => {
   expect(direction(-90).x).toBeCloseTo(1);
 });
 
-it("reproduces the 372 recorded shots by factory, machine, game tick and orbit", () => {
-  const config = parseConfig(JSON.stringify(native));
+const replays = [
+  { name: "angel", file: "angel-shots.csv", world: native, duration: 7206, count: 372 },
+  ...["grouped", "pi"].map(name => {
+    const load = (file: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}/${file}.json`, import.meta.url), "utf8"));
+    const meta = load("meta");
+    return { name, file: name + "/shots.csv", world: load("world"), duration: meta.durationTicks, count: meta.totalShots };
+  }),
+];
+
+it.each(replays)("matches every $name shot and per-machine CALC total after rewind", ({ world, duration, file, count }) => {
+  const config = parseConfig(JSON.stringify(world));
   const sim = new LaunchSimulation(config);
-  const expected = readFileSync(new URL("./fixtures/angel-shots.csv", import.meta.url), "utf8")
+  const expected = readFileSync(new URL("./fixtures/" + file, import.meta.url), "utf8")
     .trim().split(/\r?\n/).slice(1);
-  expect(expected.length).toBe(372);
+  expect(expected).toHaveLength(count);
   const events: string[] = [];
-  for (let i = 1; i <= 7206; i++) {
+  const counts = new Map<string, number>();
+  for (let i = 1; i <= duration; i++) {
     sim.advanceTo(i / 60);
     for (const launcher of config.launchers) {
       const state = sim.stateFor(launcher.id);
-      const tick = native.epochTick + i;
-      if (state.lastShotTick === tick)
-        events.push([launcher.bodyId.slice(5), launcher.gameId, tick, state.currentOrbitSlot].join(","));
+      const tick = config.epochTick! + i;
+      if (state.lastShotTick !== tick) continue;
+      events.push([launcher.bodyId.slice(5), launcher.gameId, tick, state.currentOrbitSlot].join(","));
+      counts.set(launcher.id, (counts.get(launcher.id) ?? 0) + 1);
     }
   }
   expect(events.sort()).toEqual(expected.sort());
+  const final = sim.visibilitySnapshot(duration / 60);
+  sim.advanceTo(60);
+  expect(sim.visibilitySnapshot(duration / 60)).toEqual(final);
+
+  const job = scanCalcJob(config, {
+    name: file, id: file, startSeconds: 0, endSeconds: duration / 60,
+    entries: config.launchers.map(l => ({ launcherId: l.id })),
+  });
+  let step = job.next();
+  while (!step.done) step = job.next();
+  for (const result of step.value.launchers) {
+    expect(result.shots, result.launcherId).toBe(counts.get(result.launcherId) ?? 0);
+  }
 });

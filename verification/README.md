@@ -22,13 +22,53 @@ changes can be checked against real behaviour instead of assumptions.
   `DSPGAME_Data/Managed/*.dll` and `BepInEx/core/*.dll` from the test copy — never commit them).
 - .NET SDK 8 for building the harness (`verification/harness/EjectorHarness.csproj`).
 
+## Unattended Windows runs
+
+Install EjectorHarness 0.3.0 or later using the build steps below. Start Steam
+and sign in. Keep the test copy at `../DSP-Test` relative to the repository or pass
+`-GameRoot`. Set its `Configs/path.txt` to the absolute path of its own GameData
+directory. Keep the test profile options.xml for display settings. No save is required.
+
+From the repository root, run a short check in PowerShell 7:
+
+```powershell
+pwsh -NoProfile -File .\verification\run-experiment.ps1 -DurationSeconds 120
+```
+
+Omit `-DurationSeconds` to use the full scenario. The default input is
+`GameData/harness-scenario.json`. Override with `-Scenario <file>`. Both
+`enabled` and `quitWhenDone` must be true. The launcher waits up to three
+minutes for Steam login and allows 1800 real seconds for the game by default
+(`-TimeoutSeconds`). A timeout terminates only the process it launched.
+
+Each run copies only options.xml to a new `GameData/automation/<id>/` profile,
+enables background simulation and mute, and creates a fresh sandbox with the
+current game generator. Scenario fields `galaxySeed` (0-99999999, default
+12345678), `starCount` (32-64, default 64) and `allSolidPlanets` (default false)
+control startup and placement. Override the seed and enable system coverage with
+`-GalaxySeed 12345678 -AllSolidPlanets`. Manual launches still wait for a world.
+Inspect player.log and results/<timestamp>/ in the run directory. System runs
+put one set of files in each planet-<id>/ subdirectory. Ejector IDs are local
+to a planet. Pass an individual planet directory to single-planet analysis tools.
+All targets share the same swarm and orbit definitions. Gas giants are excluded.
+Old runs are retained until manually removed.
+
+Each ejector requires numeric `latitudeDeg` (-90 to 90, north positive) and
+`longitudeDeg` (-180 to 180, east positive). DSP globe longitude 0 points to -Z,
+90 east to +X. Use 0 longitude at the poles. The harness calls the game's
+`Maths.GetPosByLatitudeAndLongitude` and places entities without terrain or grid
+validation. params.json records both input degrees and actual localPos.
+
+The separate Windows desktop isolates game windows and input. GPU, CPU,
+Steam account and achievements remain shared. Do not start a second game
+while a run is active.
+
 ## Running an experiment
 
 1. Build the harness: `dotnet build -c Release` in `verification/harness/`, then copy
    `bin/Release/EjectorHarness.dll` and `Newtonsoft.Json.dll` into the test copy's `BepInEx/plugins/`.
 2. Copy a scenario (see `harness/scenario.example.json`) to `<game>/GameData/harness-scenario.json`.
-   The scenario lists Dyson Swarm orbits and ejector placements (directions are in the game's
-   planet-local frame; the calibration step derives the actual coordinates).
+   The scenario lists Dyson Swarm orbits and ejector placements.
 3. Start the test copy and load a save (or start a new sandbox game). The harness waits for the
    world to load, places the objects, runs at 10x for `durationSeconds` of game time, writes
    `params.json`, `timeline.csv`, `shots.csv`, `summary.json` to `<game>/GameData/harness-out/`,
@@ -47,11 +87,27 @@ availability, and mean elevation deviation.
 
 ## Regression gate
 
-`npm test` runs `regression.test.ts`, which replays a recorded 2-minute excerpt through the
-simulator and requires:
+The Vitest suite replays four real game recordings independently. Each must
+match at least 99.5% of availability samples. For each ejector with a valid
+game aim, the mean absolute elevation error on comparable samples must be
+at most 0.5 degrees. Ejectors without a target still count for availability.
 
-- availability agreement with the game ≥ 99.5% overall,
-- mean |elevation difference| ≤ 0.5° per ejector.
+- `hour` is a two-minute excerpt from the original Asterion run.
+- `angel-planet-{101,103,104}` cover all solid bodies in the AngelStern birth
+  system (seed 12345678, 64 stars, generator 20200403). Harness 0.3.0 ran the
+  six example ejectors on each body for 120 game seconds, sampling every six
+  ticks. Each CSV retains only the five fields used by the tests.
+
+To regenerate from the repository root on Windows, run the default example
+with `-AllSolidPlanets -GalaxySeed 12345678 -DurationSeconds 120`. For each
+planet directory in the returned result, run (substitute its ID and path):
+
+```powershell
+python verification/scripts/extract_fixture.py <planet-directory> angel-planet-101
+```
+
+The extractor uses the full timeline to calibrate rotation before reducing
+the CSV. Keep the original game files, saves and logs outside Git.
 
 Current results and the remaining known approximations are documented in
 `reports/model-review.md` and `docs/launch-behavior-model.md`.

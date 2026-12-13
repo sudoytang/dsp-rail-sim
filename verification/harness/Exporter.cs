@@ -63,6 +63,7 @@ namespace EjectorHarness
             public double localAlt;
             public double pivotY, muzzleY;
             public int chargeSpend, coldSpend;
+            public float latitudeDeg, longitudeDeg;
             public int targetOrbitSlot;
             public bool autoOrbit;
             // Game-formula insertion point per configured orbit at setup tick (validation ground truth).
@@ -72,6 +73,7 @@ namespace EjectorHarness
         [Serializable]
         public class ParamsDto
         {
+            public int galaxySeed, galaxyAlgo, starCount;
             public long setupTick;
             public int starIndex;
             public string starName;
@@ -141,6 +143,9 @@ namespace EjectorHarness
 
             var dto = new ParamsDto
             {
+                galaxySeed = GameMain.data.gameDesc.galaxySeed,
+                galaxyAlgo = GameMain.data.gameDesc.galaxyAlgo,
+                starCount = GameMain.data.gameDesc.starCount,
                 setupTick = GameMain.gameTick,
                 starIndex = planet.star.index,
                 starName = planet.star.name,
@@ -192,6 +197,8 @@ namespace EjectorHarness
                     muzzleY = ec.muzzleY,
                     chargeSpend = ec.chargeSpend,
                     coldSpend = ec.coldSpend,
+                    latitudeDeg = scenario.ejectors[i].latitudeDeg,
+                    longitudeDeg = scenario.ejectors[i].longitudeDeg,
                     targetOrbitSlot = scenario.ejectors[i].targetOrbitSlot,
                     autoOrbit = scenario.ejectors[i].autoOrbit,
                     insertions = new InsertionDto[orbitCount],

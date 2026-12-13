@@ -7,7 +7,12 @@ namespace EjectorHarness
     // One experiment run: setup world, log per-tick ejector states + shots, write outputs.
     public sealed class Experiment
     {
-        public static Experiment Current { get; private set; }
+        internal static System.Collections.Generic.Dictionary<int, Experiment> Active;
+        internal static Experiment ForPlanet(int id)
+        {
+            var runs = Active;
+            return runs != null && runs.TryGetValue(id, out var run) ? run : null;
+        }
 
         public bool IsRunning { get; private set; }
         public int PlanetId { get; private set; }
@@ -32,21 +37,15 @@ namespace EjectorHarness
         public Experiment(Scenario scenario, string outRoot)
         {
             this.scenario = scenario;
-            outDir = Path.Combine(outRoot, DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            outDir = outRoot;
             Directory.CreateDirectory(outDir);
         }
 
-        public void Setup()
+        public void Setup(PlanetData target, DysonSwarm swarm)
         {
-            planet = GameMain.localPlanet;
+            planet = target;
             factory = planet.factory;
             PlanetId = planet.id;
-
-            DysonSphere dysonSphere = GameMain.data.CreateDysonSphere(planet.star.index);
-            DysonSwarm swarm = dysonSphere.swarm;
-            foreach (CloudSpec cloud in scenario.clouds)
-                GameApi.SetSwarmOrbit(swarm, cloud.slot, cloud.radiusM, cloud.inclinationDeg, cloud.ascendingNodeDeg);
-            swarm.CalibrateOrbitCursor();
 
             int n = scenario.ejectors.Length;
             ejectorIds = new int[n];
@@ -57,8 +56,7 @@ namespace EjectorHarness
             for (int i = 0; i < n; i++)
             {
                 EjectorSpec spec = scenario.ejectors[i];
-                Vector3 dir = new Vector3(spec.dirX, spec.dirY, spec.dirZ).normalized;
-                int entityId = GameApi.PlaceEjector(planet, dir);
+                int entityId = GameApi.PlaceEjector(planet, spec.latitudeDeg, spec.longitudeDeg);
                 int ejectorId = factory.entityPool[entityId].ejectorId;
                 ejectorIds[i] = ejectorId;
                 ref EjectorComponent ec = ref factory.factorySystem.ejectorPool[ejectorId];
@@ -81,10 +79,9 @@ namespace EjectorHarness
             GameMain.Resume();  // no-op unless paused; harness must never run paused
             FPSController.SetFixUPS(60.0 * scenario.speed);
 
-            Current = this;
             IsRunning = scenario.ejectors.Length > 0;
             if (!IsRunning) Finish();  // probe mode: params.json only
-            Plugin.Log.LogInfo($"[Harness] setup done: {n} ejectors, {scenario.clouds.Length} orbits, startTick={startTick}");
+            Plugin.Log.LogInfo($"[Harness] planet={PlanetId} setup done: {n} ejectors, {scenario.clouds.Length} orbits, startTick={startTick}");
         }
 
         public void OnEjectorTick(ref EjectorComponent ec, long tick, float aimSin)
@@ -118,8 +115,8 @@ namespace EjectorHarness
 
         public void OnShot(SailBullet bullet, int orbitId, int ejectorId)
         {
-            if (!IsRunning) return;
-            totalShots++;
+            if (!IsRunning || Array.IndexOf(ejectorIds, ejectorId) < 0) return;
+            System.Threading.Interlocked.Increment(ref totalShots);
             VectorLF3 b = bullet.uBegin;
             shots.Row(GameMain.gameTick, orbitId, ejectorId, b.x, b.y, b.z);
         }
@@ -140,7 +137,6 @@ namespace EjectorHarness
             shots?.Dispose();
             Plugin.Log.LogWarning($"[Harness] experiment aborted (world changed) after {GameMain.gameTick - startTick} ticks");
             FPSController.SetFixUPS(60.0);
-            Current = null;
         }
 
         private void Finish()
@@ -154,8 +150,6 @@ namespace EjectorHarness
                 GameMain.gameTick - startTick);
             FPSController.SetFixUPS(60.0);
             Plugin.Log.LogInfo($"[Harness] done: {totalShots} shots, output at {outDir}");
-            Current = null;
-            if (scenario.quitWhenDone) Application.Quit();
         }
     }
 

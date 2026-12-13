@@ -4,5 +4,9 @@
   "windowSeconds": [
     840,
     960
-  ]
+  ],
+  "galaxySeed": 17662898,
+  "galaxyAlgo": 20200403,
+  "starCount": 64,
+  "planetId": 102
 }

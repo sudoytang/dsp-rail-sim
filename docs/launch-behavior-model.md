@@ -196,5 +196,5 @@ The controlled experiment assumes full power, standard sails refilled after the 
 update, 120 ticks to charge and 60 to cool down. Interrupted charging drains proportionally.
 Counts are shot events in (start, end]. Availability windows use [start, end).
 The original fitted fixtures still run the 0.25 s approximation described above.
-For the AngelStern recording, angel-shots.csv contains planet ID, local machine ID,
+For the AngelStern recording, angelstern-short/shots.csv contains planet ID, local machine ID,
 absolute tick and orbit from each factory's shots.csv. Only those columns are compared.

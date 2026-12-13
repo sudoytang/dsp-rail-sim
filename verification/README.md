@@ -10,7 +10,7 @@ changes can be checked against real behaviour instead of assumptions.
 | --- | --- |
 | `harness/` | BepInEx plugin (C#) that runs experiments inside the game: places ejectors, creates orbits, forces power/sails, records per-tick state and fired sails |
 | `scripts/` | Calibration and comparison tooling (`make_config.py`, `compare.ts`, `solve.py`, ...) |
-| `fixtures/` | Small excerpts of real runs used by `regression.test.ts` |
+| `fixtures/` | One directory per recording used by `regression.test.ts` |
 | `reports/model-review.md` | Model-vs-code review and the latest comparison results |
 | `regression.test.ts` | Vitest gate: the simulator must keep matching the fixture telemetry |
 
@@ -87,13 +87,13 @@ availability, and mean elevation deviation.
 
 ## Regression gate
 
-The Vitest suite replays four real game recordings independently. Each must
+The short-window regression suite replays each observed planet independently. Each must
 match at least 99.5% of availability samples. For each ejector with a valid
 game aim, the mean absolute elevation error on comparable samples must be
 at most 0.5 degrees. Ejectors without a target still count for availability.
 
-- `hour` is a two-minute excerpt from the original Asterion run.
-- `angel-planet-{101,103,104}` cover all solid bodies in the AngelStern birth
+- `asterion-excerpt` is a two-minute excerpt from the original Asterion run.
+- `angelstern-short/planet-{101,103,104}` cover all solid bodies in the AngelStern birth
   system (seed 12345678, 64 stars, generator 20200403). Harness 0.3.0 ran the
   six example ejectors on each body for 120 game seconds, sampling every six
   ticks. Each CSV retains only the five fields used by the tests.
@@ -103,7 +103,7 @@ with `-AllSolidPlanets -GalaxySeed 12345678 -DurationSeconds 120`. For each
 planet directory in the returned result, run (substitute its ID and path):
 
 ```powershell
-python verification/scripts/extract_fixture.py <planet-directory> angel-planet-101
+python verification/scripts/extract_fixture.py <planet-directory> verification/fixtures/<case>/planet-101
 ```
 
 The extractor uses the full timeline to calibrate rotation before reducing
@@ -144,8 +144,8 @@ numbers are local to each factory.
 
 Run `python verification/scripts/extract_shots.py RESULT_DIRECTORY NEW_FIXTURE_DIRECTORY`.
 Only the initial world, recording metadata and observed event keys are retained.
-The grouped fixture is the 60 s groups.example.json run (132 shots).
-The pi fixture is the 120 s all-solid run for seed 31415926 (239 shots).
+The angelstern-groups fixture is the 60 s groups.example.json run (132 shots).
+The comae-short fixture is the 120 s all-solid run for seed 31415926 (239 shots).
 Both use the full-power Harness setup. Together with the 372-shot AngelStern
 run, native.test.ts compares 743 events, the end state after rewinding and
 the machine totals from CALC. More seeds are needed before generalizing.

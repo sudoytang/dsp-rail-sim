@@ -4,8 +4,8 @@ import { LaunchSimulation } from "../src/simulation/launchSimulation";
 import { expect, it } from "vitest";
 import { systemState, surfaceDirection } from "../src/simulation/astronomy";
 import { parseConfig } from "../src/simulation/io";
-import native from "./fixtures/angel-native-config.json";
-import observed from "./fixtures/angel-centers.json";
+import native from "./fixtures/angelstern-short/world.json";
+import observed from "./fixtures/angelstern-short/centers.json";
 
 it("predicts DSP world positions including the moon from raw initial conditions", () => {
   const state = systemState(parseConfig(JSON.stringify(native)), 0);
@@ -29,14 +29,11 @@ it("keeps game longitude independent of the initial spin phase", () => {
   expect(direction(-90).x).toBeCloseTo(1);
 });
 
-const replays = [
-  { name: "angel", file: "angel-shots.csv", world: native, duration: 7206, count: 372 },
-  ...["grouped", "pi"].map(name => {
-    const load = (file: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}/${file}.json`, import.meta.url), "utf8"));
-    const meta = load("meta");
-    return { name, file: name + "/shots.csv", world: load("world"), duration: meta.durationTicks, count: meta.totalShots };
-  }),
-];
+const replays = ["angelstern-short", "angelstern-groups", "comae-short"].map(name => {
+  const load = (file: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}/${file}.json`, import.meta.url), "utf8"));
+  const meta = load("meta");
+  return { name, file: name + "/shots.csv", world: load("world"), duration: meta.durationTicks, count: meta.totalShots };
+});
 
 it.each(replays)("matches every $name shot and per-machine CALC total after rewind", ({ world, duration, file, count }) => {
   const config = parseConfig(JSON.stringify(world));

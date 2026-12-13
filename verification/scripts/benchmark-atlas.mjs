@@ -3,7 +3,7 @@ import { runnerImport } from "vite";
 
 const { module: { scanAtlas } } = await runnerImport("./src/simulation/atlas.ts");
 
-for (const file of ["angel-native-config.json", "pi/world.json"]) {
+for (const file of ["angelstern-short/world.json", "comae-short/world.json"]) {
   const config = JSON.parse(readFileSync(new URL("../fixtures/" + file, import.meta.url), "utf8"));
   for (const body of config.bodies.filter(b => b.kind === "rocky")) {
     const scans = [false, true].map(precise => {

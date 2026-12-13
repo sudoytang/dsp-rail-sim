@@ -3,8 +3,8 @@ import { orbitCandidate } from "../src/simulation/visibility";
 import { systemState } from "../src/simulation/astronomy";
 import { compileAim } from "../src/simulation/compiledAim";
 import { parseConfig } from "../src/simulation/io";
-import angel from "./fixtures/angel-native-config.json";
-import pi from "./fixtures/pi/world.json";
+import angel from "./fixtures/angelstern-short/world.json";
+import pi from "./fixtures/comae-short/world.json";
 
 it.each([angel, pi])("batch geometry agrees with the scene on $star.name", raw => {
   const config = parseConfig(JSON.stringify(raw));

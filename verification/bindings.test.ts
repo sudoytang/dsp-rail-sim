@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { bindScenario } from "../src/simulation/bindings";
 import { parseConfig } from "../src/simulation/io";
-import native from "./fixtures/angel-native-config.json";
+import native from "./fixtures/angelstern-short/world.json";
 import groups from "./harness/groups.example.json";
 
 const world = parseConfig(JSON.stringify(native));

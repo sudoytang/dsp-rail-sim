@@ -3,25 +3,23 @@ import { describe, expect, it } from "vitest";
 import { parseConfig } from "../src/simulation/io";
 import { LaunchSimulation } from "../src/simulation/launchSimulation";
 
-// Recorded game data only. Each system/planet must pass independently.
-const fixtures = ["hour", "angel-planet-101", "angel-planet-103", "angel-planet-104",
-  "native-101", "native-103", "native-104"];
-
 import { scanCalcJob } from "../src/simulation/windows";
 
-interface Meta {
-  setupTick: number;
-}
+// Path relative to this recording. Native and fitted views share the very same observations.
+const cases = [
+  { recording: "asterion-excerpt", planet: "", native: false },
+  ...[101, 103, 104].flatMap(id => [false, true].map(native => ({
+    recording: "angelstern-short", planet: "planet-" + id, native,
+  }))),
+];
 
-describe.each(fixtures)("game telemetry regression: %s", (name) => {
-  const native = name.startsWith("native-");
-  const fixture = name.replace("native-", "angel-planet-");
-  const planetId = name.split("-").at(-1);
-  const source = native ? "angel-native" : fixture;
-  const meta = JSON.parse(readFileSync(new URL(`./fixtures/${fixture}-meta.json`, import.meta.url), "utf8")) as Meta;
-  const config = parseConfig(readFileSync(new URL(`./fixtures/${source}-config.json`, import.meta.url), "utf8"));
-  const lines = readFileSync(new URL(`./fixtures/${fixture}-timeline.csv`, import.meta.url), "utf8").trim().split(/\r?\n/);
-
+describe.each(cases)("$recording $planet native=$native", ({ recording, planet, native }) => {
+  const fixture = planet ? recording + "/" + planet : recording;
+  const read = (file: string) => readFileSync(new URL("./fixtures/" + file, import.meta.url), "utf8");
+  const meta = JSON.parse(read(fixture + "/meta.json")) as { setupTick: number; planetId: number };
+  const planetId = meta.planetId;
+  const config = parseConfig(read(native ? recording + "/world.json" : fixture + "/config.json"));
+  const lines = read(fixture + "/timeline.csv").trim().split(/\r?\n/);
   if (native) {
     if (config.epochTick !== meta.setupTick) throw new Error("Wrong game epoch");
     config.launchers = config.launchers.filter(l => l.bodyId === "body-" + planetId);

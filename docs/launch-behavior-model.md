@@ -147,7 +147,7 @@ The current orbit only changes when it first becomes invalid and a subsequent se
 
 Availability is stateful. It is not sufficient to evaluate each timestamp independently.
 
-- Each CALC run initializes its EM-Rail Ejector states at the run interval start.
+- Each CALC run replays the same state history as the live view from time zero. The selected interval limits accounting only.
 - Search ticks are aligned to the global 0.25-second grid.
 - EM-Rail Ejector availability between ticks is treated as constant.
 - Window boundaries therefore have 0.25-second resolution.

@@ -117,7 +117,7 @@ export function visibilityForState(
     currentOrbitSlot: state.currentOrbitSlot,
     currentCloudId: candidate?.cloudId ?? null,
     candidate,
-    state,
+    state: { ...state },
   };
 }
 

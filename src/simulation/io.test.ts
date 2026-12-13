@@ -3,6 +3,12 @@ import { createDefaultConfig, validateConfig } from "./config";
 import { parseConfig, serializeConfig } from "./io";
 
 describe("configuration I/O", () => {
+  it("rejects missing coordinates and unknown units before simulation", () => {
+    const config = createDefaultConfig();
+    expect(() => parseConfig(JSON.stringify(config, (key, v) => key === "latitudeDeg" ? undefined : v))).toThrow();
+    expect(() => parseConfig(JSON.stringify({ ...config, distanceUnit: "km" }))).toThrow();
+  });
+
   it("round-trips AU and light-year distances", () => {
     const config = createDefaultConfig();
     for (const unit of ["AU", "ly"] as const) {

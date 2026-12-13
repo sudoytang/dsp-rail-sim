@@ -36,6 +36,11 @@ export function validateConfig(config: SimulationConfig): string[] {
         errors.push(`${body.name} must orbit either the star or a giant planet.`);
       }
     }
+    if (!["giant", "rocky"].includes(body.kind) ||
+        ![body.orbit.inclinationDeg, body.orbit.ascendingNodeDeg, body.orbit.initialPhaseDeg,
+          body.axialTiltDeg, body.tiltAzimuthDeg ?? 0].every(Number.isFinite)) {
+      errors.push(`${body.name} has invalid body or orbit parameters.`);
+    }
     if (!isPositive(body.orbit.radiusM) || !isPositive(body.orbit.periodSeconds)) {
       errors.push(`${body.name} has an invalid orbit radius or period.`);
     }
@@ -49,6 +54,7 @@ export function validateConfig(config: SimulationConfig): string[] {
     errors.push(`A system can contain at most ${MAX_CLOUD_ORBITS} Dyson Swarm orbits.`);
   }
   for (const cloud of config.clouds) {
+    if (![cloud.inclinationDeg, cloud.ascendingNodeDeg].every(Number.isFinite)) errors.push("Invalid cloud angles.");
     if (!isPositive(cloud.radiusM)) {
       errors.push(`${cloud.name} has an invalid orbit radius.`);
     }
@@ -61,6 +67,10 @@ export function validateConfig(config: SimulationConfig): string[] {
   }
 
   for (const launcher of config.launchers) {
+    if (!Number.isFinite(launcher.latitudeDeg) || Math.abs(launcher.latitudeDeg) > 90 ||
+        !Number.isFinite(launcher.longitudeDeg) || typeof launcher.autoOrbit !== "boolean") {
+      errors.push(`${launcher.name} has invalid coordinates or orbit mode.`);
+    }
     const launcherBody = config.bodies.find((body) => body.id === launcher.bodyId);
     if (!launcherBody || launcherBody.kind !== "rocky") {
       errors.push(`${launcher.name} must be placed on a terrestrial body.`);

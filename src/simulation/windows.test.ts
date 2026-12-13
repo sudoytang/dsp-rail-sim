@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultConfig } from "./config";
 import type { CalcJob, CalcReport } from "./types";
+import { LaunchSimulation } from "./launchSimulation";
 import { scanCalcJob } from "./windows";
 
 function calculate(config: ReturnType<typeof createDefaultConfig>, job: CalcJob): CalcReport {
@@ -11,6 +12,31 @@ function calculate(config: ReturnType<typeof createDefaultConfig>, job: CalcJob)
 }
 
 describe("calculation jobs", () => {
+  it("can rewind without mutating previously returned snapshots", () => {
+    const config = createDefaultConfig();
+    config.launchers[0].autoOrbit = true;
+    const sim = new LaunchSimulation(config);
+    const original = sim.visibilitySnapshot(0);
+    const copy = structuredClone(original);
+    sim.advanceTo(800);
+    expect(original).toEqual(copy);
+    expect(sim.visibilitySnapshot(0)).toEqual(copy);
+    expect(() => sim.advanceTo(Infinity)).toThrow();
+  });
+
+  it("integrates the same search grid as live playback for fractional intervals", () => {
+    const config = createDefaultConfig();
+    config.launchers[0].autoOrbit = true;
+    const id = config.launchers[0].id;
+    const result = calculate(config, { id, name: id, startSeconds: 83.1, endSeconds: 312.2, entries: [{ launcherId: id }] });
+    const live = new LaunchSimulation(config);
+    for (let i = 831; i < 3122; i++) {
+      const t = i / 10;
+      const active = result.launchers[0].windows.some(w => w.startSeconds <= t && t < w.endSeconds);
+      expect(active).toBe(live.visibilityFor(id, t).available);
+    }
+  });
+
   it("returns zero when the insertion point stays below the horizon", () => {
     const config = createDefaultConfig();
     config.clouds = [config.clouds[0]];

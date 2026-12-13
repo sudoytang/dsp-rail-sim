@@ -6,6 +6,8 @@ import { LaunchSimulation } from "../src/simulation/launchSimulation";
 // Recorded game data only. Each system/planet must pass independently.
 const fixtures = ["hour", "angel-planet-101", "angel-planet-103", "angel-planet-104"];
 
+import { scanCalcJob } from "../src/simulation/windows";
+
 interface Meta {
   setupTick: number;
 }
@@ -26,6 +28,7 @@ describe.each(fixtures)("game telemetry regression: %s", (fixture) => {
     return index;
   });
 
+  const samples: { launcherId: string; t: number; available: boolean }[] = [];
   for (const line of lines.slice(1)) {
     const fields = line.split(",");
     const [tick, ejector, runtime, state, aimSin] = columns.map(index => fields[index]);
@@ -36,6 +39,7 @@ describe.each(fixtures)("game telemetry regression: %s", (fixture) => {
     if (!entry) throw new Error("Unknown launcher " + launcherId);
     const visibility = sim.visibilityFor(launcherId, t);
     const gameAvailable = runtime !== "0" && state === "OK";
+    samples.push({ launcherId, t, available: gameAvailable });
     entry.total += 1;
     if (visibility.available === gameAvailable) entry.match += 1;
     if (aimSin !== "" && Math.abs(Number(aimSin)) <= 1) {
@@ -47,6 +51,19 @@ describe.each(fixtures)("game telemetry regression: %s", (fixture) => {
     }
   }
 
+
+  it("replays the recorded interval through CALC with at least 99.5% agreement", () => {
+    const scan = scanCalcJob(config, {
+      id: fixture, name: fixture, startSeconds: samples[0].t, endSeconds: samples.at(-1)!.t + 0.1,
+      entries: config.launchers.map(l => ({ launcherId: l.id })),
+    });
+    let step = scan.next();
+    while (!step.done) step = scan.next();
+    const windows = new Map(step.value.launchers.map(l => [l.launcherId, l.windows]));
+    const hits = samples.filter(({ launcherId, t, available }) =>
+      windows.get(launcherId)!.some(w => w.startSeconds <= t && t < w.endSeconds) === available);
+    expect(hits.length / samples.length).toBeGreaterThanOrEqual(0.995);
+  });
 
   it("matches real in-game availability at least 99.5% of the time", () => {
     let total = 0;

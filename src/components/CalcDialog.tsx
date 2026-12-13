@@ -17,7 +17,7 @@ export function CalcDialog({ onClose, onApply }: { onClose: () => void; onApply:
     event.preventDefault();
     if (!name.trim()) return setError("Enter a calculation name.");
     if (entries.length === 0) return setError("Select at least one Ejector.");
-    if (!(end > start)) return setError("Check the time interval.");
+    if (start < 0 || !(end > start)) return setError("Check the time interval.");
     onApply({ id: uniqueId("calc"), name: name.trim(), startSeconds: start, endSeconds: end, entries: entries.map((launcherId) => ({ launcherId })) });
     onClose();
   };
@@ -40,7 +40,7 @@ export function CalcDialog({ onClose, onApply }: { onClose: () => void; onApply:
           {config.launchers.length === 0 && <p className="empty-state">Add an Ejector in the system editor first.</p>}
         </div>
         <div className="field-pair"><NumberField label="Interval start" value={start} suffix="s" step={10} onChange={setStart} /><NumberField label="Interval end" value={end} suffix="s" step={10} onChange={setEnd} /></div>
-        <p className="dialog-note">Search and window resolution is fixed to the 0.5 s simulation tick.</p>
+        <p className="dialog-note">Search and window resolution is fixed to the 0.25 s search interval.</p>
         {error && <p className="dialog-error" role="alert">{error}</p>}
         <div className="dialog-actions"><button type="button" className="button secondary" onClick={onClose}>Cancel</button><button type="submit" className="button primary" disabled={entries.length === 0}>Apply</button></div>
       </form>

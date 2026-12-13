@@ -183,3 +183,22 @@ test("exports AU distances and imports the configuration", async ({ page }) => {
   await page.getByRole("button", { name: "Alpha STAR" }).click();
   await expect(page.getByLabel("Radius coefficient")).toHaveValue("1");
 });
+
+test("calculates, inspects and invalidates a surface map", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("tab", { name: "CALC", exact: true }).click();
+  await page.getByRole("button", { name: "Surface availability map" }).click();
+  const dialog = page.getByRole("dialog", { name: "Surface availability" });
+  await dialog.getByLabel("Grid").selectOption("30");
+  await dialog.getByLabel("Window").selectOption("1");
+  await dialog.getByText("Calculate map").click();
+  const cells = dialog.locator(".atlas-grid button");
+  await expect(cells).toHaveCount(62, { timeout: 30000 });
+  await cells.first().click();
+  await expect(dialog.locator(".atlas-stats")).toContainText("90°N");
+  await dialog.getByLabel("Grid").selectOption("15");
+  await expect(cells).toHaveCount(0);
+  await dialog.getByText("Calculate map").click();
+  await dialog.getByText("Cancel scan").click();
+  await expect(dialog.getByText("Calculate map")).toBeVisible();
+});

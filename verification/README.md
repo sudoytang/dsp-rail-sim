@@ -150,6 +150,62 @@ Both use the full-power Harness setup. Together with the 372-shot AngelStern
 run, native.test.ts compares 743 events, the end state after rewinding and
 the machine totals from CALC. More seeds are needed before generalizing.
 
+## Full stellar years
+
+The fixture root contains one directory per game recording. Short cases are
+`asterion-excerpt`, `angelstern-short` (including its fitted per-planet views),
+`angelstern-groups` and `comae-short`. Each long run starts from a fresh sandbox
+with the same six placements on each of the three solid bodies. The requested
+interval rounds up the longest orbit around the star to whole seconds. A moon
+uses its primary's year. This does not imply the whole system repeats.
+
+| Case | Seed | Requested seconds | Recorded ticks | Availability samples | Shots |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| comae-orbit | 31415926 | 5840 | 350405 | 1051200 | 15052 |
+| angelstern-orbit | 12345678 | 20795 | 1247706 | 3743118 | 54599 |
+| asterion-orbit | 17662898 | 32076 | 1924567 | 5773698 | 79594 |
+
+All 149245 shots matched by planet, machine, absolute tick and orbit in the
+initial replay. Two of 10568016 availability observations differed (one on
+AngelStern IV and one on Asterion II). These are measurements for the six
+configured placements per planet, not bounds for other scenarios.
+
+CI checks every machine separately. Shot counts and event keys must match
+exactly. Sampled availability and runtime slot agreement must each reach
+99.5%, and total available time must be within 0.5 percentage points.
+At least 99.5% of valid aim observations must have comparable angles on
+the same orbit, with mean absolute error at most 0.5 degrees.
+
+Each long case has these portable files:
+
+- `world.json` contains only initial conditions for the simulator.
+- `meta.json` records seed, epoch, actual duration, sample counts and per-machine
+  availability totals measured every game tick.
+- `timeline.csv.gz` records the first sample and every change of active orbit
+  or availability at the original 6-tick resolution. Each machine holds its
+  previous values until its next event. Aim is stored at transitions and every
+  600 ticks, with -2 for no aim. The extractor rejects incomplete timelines.
+- `shots.csv.gz` contains all observed shot keys (planet, machine, absolute tick, orbit).
+
+CI uses Node's built-in gzip support. Run `npm test -- verification/fullOrbit.test.ts`
+or select a case with `-t comae-orbit`. Set `DSP_REPLAY_STATS=1` for diagnostics.
+
+To collect another case from the repo root using PowerShell 7 and Python 3.10+:
+
+```powershell
+$case = Get-Content verification/harness/scenario.example.json -Raw | ConvertFrom-Json
+$case.speed = 60
+New-Item verification/data -ItemType Directory -Force | Out-Null
+$case | ConvertTo-Json -Depth 32 | Set-Content verification/data/orbit-scenario.json
+$result = ./verification/run-experiment.ps1 -Scenario verification/data/orbit-scenario.json `
+  -AllSolidPlanets -GalaxySeed 31415926 -DurationSeconds 5840 -TimeoutSeconds 10800
+python verification/scripts/extract_orbit.py $result verification/data/new-comae-orbit
+```
+
+The speed is a target. The actual number of ticks may exceed the requested
+duration by a fraction of a frame. The extractor uses the recorded values and
+refuses to overwrite an existing case. Check the new data before committing it.
+
 ## Surface atlas checks
 
 Run `node verification/scripts/benchmark-atlas.mjs` from the repository root.

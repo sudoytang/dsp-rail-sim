@@ -1,3 +1,4 @@
+import { dspStates } from "./dspPose";
 import { TAU } from "./constants";
 import { bodyRadiusM, starRadiusM } from "./config";
 import type {
@@ -104,6 +105,8 @@ export function systemState(config: SimulationConfig, timeSeconds: number): Syst
     equatorY: vec3(0, 1, 0),
     radiusM: starRadiusM(config),
   };
+
+  if (config.epochTick !== undefined) return { star, bodies: dspStates(config, timeSeconds) };
 
   for (const body of config.bodies) {
     if (body.parentId !== null) continue;

@@ -31,6 +31,8 @@ export interface BodyParameters {
   /** Direction of the axial tilt within the orbital plane, measured from Q toward P. */
   tiltAzimuthDeg?: number;
   rotationPeriodSeconds: number;
+  rotationPhaseDeg?: number;
+  surfaceRadiusM?: number;
   /** DSP "Reverse Rotation" bodies spin opposite to the default direction. */
   retrogradeRotation?: boolean;
 }
@@ -57,6 +59,8 @@ export interface LauncherParameters {
 
 export interface SimulationConfig {
   version: 3;
+  /** DSP game tick at simulation time zero. Omitted in legacy fitted scenes. */
+  epochTick?: number;
   star: StarParameters;
   bodies: BodyParameters[];
   clouds: DysonCloudOrbit[];

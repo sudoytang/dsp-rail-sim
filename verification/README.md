@@ -111,3 +111,17 @@ the CSV. Keep the original game files, saves and logs outside Git.
 
 Current results and the remaining known approximations are documented in
 `reports/model-review.md` and `docs/launch-behavior-model.md`.
+
+## Direct DSP initial conditions
+
+Run `python verification/scripts/native_config.py RESULT_DIRECTORY world.json` from the
+repository root, then import world.json. Pass the folder containing planet-*/params.json
+or one single-planet result. No timeline, fitted spin, or measured center is consumed.
+The native fixture combines 18 launchers. Observed centers live in a separate test file.
+
+Scenes with epochTick use raw DSP orbit longitude, signed inclination and obliquity,
+orbit phase, rotation phase and east-positive globe coordinates. Simulation t=0
+corresponds to epochTick/60 seconds in the game. The renderer uses the fixed proper
+rotation (-Z,-X,Y). Moon orbit frames inherit the primary orbit frame. Cloud normals
+are mapped from their exported planes. New systems use this mode. Old configs without
+epochTick keep their fitted reference frame, including their old longitudes.

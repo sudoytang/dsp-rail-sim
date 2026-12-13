@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { createDefaultConfig } from "../simulation/config";
+import { createDspConfig } from "../simulation/config";
 import { parseConfig } from "../simulation/io";
 import type {
   BodyParameters,
@@ -174,9 +174,9 @@ function sanitizeCalcJobs(jobs: CalcJob[], config: SimulationConfig): CalcJob[] 
 function loadInitialConfig(): SimulationConfig {
   try {
     const stored = localStorage.getItem("dsp-rail-sim-config");
-    return stored ? parseConfig(stored) : createDefaultConfig();
+    return stored ? parseConfig(stored) : createDspConfig();
   } catch {
-    return createDefaultConfig();
+    return createDspConfig();
   }
 }
 

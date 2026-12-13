@@ -2,7 +2,7 @@ import { GIANT_RADIUS_M, MAX_CLOUD_ORBITS, METERS_PER_AU, ROCKY_RADIUS_M, STAR_S
 import type { BodyParameters, SimulationConfig } from "./types";
 
 export function bodyRadiusM(body: BodyParameters): number {
-  return body.kind === "rocky" ? ROCKY_RADIUS_M : GIANT_RADIUS_M;
+  return body.surfaceRadiusM ?? (body.kind === "rocky" ? ROCKY_RADIUS_M : GIANT_RADIUS_M);
 }
 
 export function starRadiusM(config: SimulationConfig): number {
@@ -15,6 +15,8 @@ export function rockyBodies(config: SimulationConfig): BodyParameters[] {
 
 export function validateConfig(config: SimulationConfig): string[] {
   const errors: string[] = [];
+  if (config.epochTick !== undefined && (!Number.isSafeInteger(config.epochTick) || config.epochTick < 0))
+    errors.push("Invalid game epoch.");
   const ids = new Set<string>();
   const bodyIds = new Set(config.bodies.map((body) => body.id));
 
@@ -38,13 +40,13 @@ export function validateConfig(config: SimulationConfig): string[] {
     }
     if (!["giant", "rocky"].includes(body.kind) ||
         ![body.orbit.inclinationDeg, body.orbit.ascendingNodeDeg, body.orbit.initialPhaseDeg,
-          body.axialTiltDeg, body.tiltAzimuthDeg ?? 0].every(Number.isFinite)) {
+          body.axialTiltDeg, body.tiltAzimuthDeg ?? 0, body.rotationPhaseDeg ?? 0].every(Number.isFinite)) {
       errors.push(`${body.name} has invalid body or orbit parameters.`);
     }
     if (!isPositive(body.orbit.radiusM) || !isPositive(body.orbit.periodSeconds)) {
       errors.push(`${body.name} has an invalid orbit radius or period.`);
     }
-    if (!isPositive(body.rotationPeriodSeconds)) {
+    if (!isPositive(body.rotationPeriodSeconds) || !isPositive(bodyRadiusM(body))) {
       errors.push(`${body.name} has an invalid rotation period.`);
     }
   }
@@ -89,6 +91,10 @@ export function validateConfig(config: SimulationConfig): string[] {
 
 function isPositive(value: number): boolean {
   return Number.isFinite(value) && value > 0;
+}
+
+export function createDspConfig(): SimulationConfig {
+  return { ...createDefaultConfig(), epochTick: 0 };
 }
 
 export function createDefaultConfig(): SimulationConfig {

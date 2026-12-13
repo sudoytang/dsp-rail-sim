@@ -19,6 +19,8 @@ export function Inspector() {
         <>
           <SectionTitle eyebrow="STAR" title={config.star.name} onRename={(name) => updateConfig((draft) => { draft.star.name = name; })} />
           <NumberField label="Radius coefficient" value={config.star.radiusScale} min={0.01} step={0.1} onChange={(value) => updateConfig((draft) => { draft.star.radiusScale = value; })} />
+          {config.epochTick !== undefined && <NumberField label="DSP epoch tick" value={config.epochTick} min={0} step={1}
+            onChange={v => updateConfig(d => { d.epochTick = Math.max(0, Math.round(v)); })} />}
           <NumberField label="Actual radius" value={starRadiusM(config)} suffix="m" disabled onChange={() => undefined} />
         </>
       )}
@@ -43,9 +45,12 @@ export function Inspector() {
             <NumberField label="Axial tilt" value={body.axialTiltDeg} suffix="°" step={0.1} onChange={(value) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.axialTiltDeg = value; })} />
             <NumberField label="Rotation period" value={body.rotationPeriodSeconds} suffix="s" min={0.001} step={10} onChange={(value) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.rotationPeriodSeconds = value; })} />
           </div>
-          <NumberField label="Tilt azimuth" value={body.tiltAzimuthDeg ?? 0} suffix="°" step={0.1} onChange={(value) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.tiltAzimuthDeg = value; })} />
+          {config.epochTick !== undefined ?
+            <NumberField label="Initial rotation phase" value={body.rotationPhaseDeg ?? 0} suffix="°" step={0.1}
+              onChange={value => updateConfig(d => { d.bodies.find(b => b.id === body.id)!.rotationPhaseDeg = value; })} /> :
+          <NumberField label="Tilt azimuth" value={body.tiltAzimuthDeg ?? 0} suffix="°" step={0.1} onChange={(value) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.tiltAzimuthDeg = value; })} />}
           <label className="toggle-row"><input type="checkbox" checked={body.retrogradeRotation ?? false} onChange={(event) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.retrogradeRotation = event.target.checked; })} /><span>Reverse rotation</span></label>
-          <p className="field-note">Tilt is measured from the body's orbital normal. Initial rotation phase is 0°.</p>
+          <p className="field-note">{config.epochTick !== undefined ? "DSP globe coordinates · east and north positive. Moon orbits use their parent’s orbital frame." : "Legacy calibrated frame · initial spin phase 0°."}</p>
           <button className="button danger" onClick={deleteSelected}>Delete {body.parentId ? "satellite" : "body"}</button>
         </>
       )}

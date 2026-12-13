@@ -4,7 +4,8 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
-import { launcherState, orbitDirection, orbitalBasis, systemState } from "../simulation/astronomy";
+import { bodyOrbitBasis } from "../simulation/dspPose";
+import { launcherState, orbitalBasis, systemState } from "../simulation/astronomy";
 import { LaunchSimulation } from "../simulation/launchSimulation";
 import type { BodyParameters, SimulationConfig, SystemState, VisibilityState } from "../simulation/types";
 import { displayBodyRadius, displayCloudPoint, displayMoonOrbitRadius, displayOrbitRadius, displayStarRadius, toThree } from "../rendering/sceneScale";
@@ -224,7 +225,7 @@ function buildWorld(config: SimulationConfig, width: number, height: number): Wo
   root.add(glow);
 
   for (const body of config.bodies) {
-    const basis = orbitalBasis(body.orbit.inclinationDeg, body.orbit.ascendingNodeDeg);
+    const basis = config.epochTick === undefined ? orbitalBasis(body.orbit.inclinationDeg, body.orbit.ascendingNodeDeg) : bodyOrbitBasis(body, config);
     const radius = body.parentId ? displayMoonOrbitRadius(body.orbit.radiusM) : displayOrbitRadius(body.orbit.radiusM);
     const orbit = createOrbitLine(radius, basis.p, basis.q, body.parentId ? "#3b4d63" : "#35465d", 0.85, resolution, lineMaterials, body.parentId ? 1.4 : 1.5);
     root.add(orbit);
@@ -296,9 +297,9 @@ function buildWorld(config: SimulationConfig, width: number, height: number): Wo
 }
 
 function updateWorld(world: WorldObjects, config: SimulationConfig, system: SystemState, timeSeconds: number, visibilities: Record<string, VisibilityState> | null): void {
-  for (const body of config.bodies.filter((item) => item.parentId === null)) updateBody(world, system, body, timeSeconds);
+  for (const body of config.bodies.filter((item) => item.parentId === null)) updateBody(world, system, body);
   for (const body of config.bodies.filter((item) => item.parentId !== null)) {
-    updateBody(world, system, body, timeSeconds);
+    updateBody(world, system, body);
     const parentMesh = world.bodyMeshes.get(body.parentId!);
     const orbit = world.moonOrbits.get(body.id);
     if (parentMesh && orbit) orbit.position.copy(parentMesh.position);
@@ -324,7 +325,7 @@ function updateWorld(world: WorldObjects, config: SimulationConfig, system: Syst
       visual.aimLine.visible = true;
       visual.sails.visible = true;
       const position = visual.sails.geometry.getAttribute("position") as THREE.BufferAttribute;
-      const phase = (performance.now() * 0.00045 + hashPhase(launcher.id)) % 1;
+      const phase = (timeSeconds * 0.45 + hashPhase(launcher.id)) % 1;
       for (let index = 0; index < 6; index += 1) {
         const amount = (phase + index / 6) % 1;
         position.setXYZ(index, start.x + (end.x - start.x) * amount, start.y + (end.y - start.y) * amount, start.z + (end.z - start.z) * amount);
@@ -353,11 +354,13 @@ function updateWorld(world: WorldObjects, config: SimulationConfig, system: Syst
   }
 }
 
-function updateBody(world: WorldObjects, system: SystemState, body: BodyParameters, timeSeconds: number): void {
+function updateBody(world: WorldObjects, system: SystemState, body: BodyParameters): void {
   const mesh = world.bodyMeshes.get(body.id);
   const state = system.bodies.get(body.id);
   if (!mesh || !state) return;
-  const direction = toThree(orbitDirection(body.orbit, timeSeconds));
+  const direction = toThree(state.center);
+  if (body.parentId) direction.sub(toThree(system.bodies.get(body.parentId)!.center));
+  direction.normalize();
   const parent = body.parentId ? world.bodyMeshes.get(body.parentId) : null;
   const radius = body.parentId ? displayMoonOrbitRadius(body.orbit.radiusM) : displayOrbitRadius(body.orbit.radiusM);
   mesh.position.copy(direction.multiplyScalar(radius));

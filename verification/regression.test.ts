@@ -4,7 +4,8 @@ import { parseConfig } from "../src/simulation/io";
 import { LaunchSimulation } from "../src/simulation/launchSimulation";
 
 // Recorded game data only. Each system/planet must pass independently.
-const fixtures = ["hour", "angel-planet-101", "angel-planet-103", "angel-planet-104"];
+const fixtures = ["hour", "angel-planet-101", "angel-planet-103", "angel-planet-104",
+  "native-101", "native-103", "native-104"];
 
 import { scanCalcJob } from "../src/simulation/windows";
 
@@ -12,11 +13,19 @@ interface Meta {
   setupTick: number;
 }
 
-describe.each(fixtures)("game telemetry regression: %s", (fixture) => {
+describe.each(fixtures)("game telemetry regression: %s", (name) => {
+  const native = name.startsWith("native-");
+  const fixture = name.replace("native-", "angel-planet-");
+  const planetId = name.split("-").at(-1);
+  const source = native ? "angel-native" : fixture;
   const meta = JSON.parse(readFileSync(new URL(`./fixtures/${fixture}-meta.json`, import.meta.url), "utf8")) as Meta;
-  const config = parseConfig(readFileSync(new URL(`./fixtures/${fixture}-config.json`, import.meta.url), "utf8"));
+  const config = parseConfig(readFileSync(new URL(`./fixtures/${source}-config.json`, import.meta.url), "utf8"));
   const lines = readFileSync(new URL(`./fixtures/${fixture}-timeline.csv`, import.meta.url), "utf8").trim().split(/\r?\n/);
 
+  if (native) {
+    if (config.epochTick !== meta.setupTick) throw new Error("Wrong game epoch");
+    config.launchers = config.launchers.filter(l => l.bodyId === "body-" + planetId);
+  }
   const sim = new LaunchSimulation(config, 0);
   const stats = new Map<string, { total: number; match: number; validAim: number; elevSum: number; elevCount: number }>();
   for (const launcher of config.launchers) stats.set(launcher.id, { total: 0, match: 0, validAim: 0, elevSum: 0, elevCount: 0 });
@@ -34,7 +43,7 @@ describe.each(fixtures)("game telemetry regression: %s", (fixture) => {
     const [tick, ejector, runtime, state, aimSin] = columns.map(index => fields[index]);
     const t = (Number(tick) - meta.setupTick) / 60;
     if (t < 0) continue;
-    const launcherId = `launcher-${ejector}`;
+    const launcherId = native ? `launcher-${planetId}-${ejector}` : `launcher-${ejector}`;
     const entry = stats.get(launcherId);
     if (!entry) throw new Error("Unknown launcher " + launcherId);
     const visibility = sim.visibilityFor(launcherId, t);

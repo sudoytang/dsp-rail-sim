@@ -101,14 +101,14 @@ export function SystemScene() {
     renderer.domElement.addEventListener("pointerup", onPointerUp);
 
     let frame = 0;
-    let previousFrame = performance.now();
+    let previousFrame: number | undefined;
     let lastPublish = 0;
     let lastVisibility = 0;
     let lastVisibilityTime = 0;
     let visibilityConfig: SimulationConfig | null = null;
     let latestVisibilities: Record<string, VisibilityState> = {};
     const animate = (now: number) => {
-      const delta = Math.min((now - previousFrame) / 1000, 0.2);
+      const delta = previousFrame === undefined ? 0 : Math.max(0, Math.min((now - previousFrame) / 1000, 0.2));
       previousFrame = now;
       const state = useAppStore.getState();
       if (state.playing) {
@@ -139,7 +139,8 @@ export function SystemScene() {
             latestVisibilities = fleet.simulation.visibilitySnapshot(timeRef.current);
             fleet.lastTime = timeRef.current;
             state.setVisibilities(latestVisibilities);
-          } catch {
+          } catch (error) {
+            state.setError(String(error));
             state.setPlaying(false);
           }
           lastVisibility = now;

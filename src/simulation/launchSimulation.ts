@@ -177,10 +177,13 @@ function updateMachine(config: SimulationConfig, system: SystemState, launcher: 
   }
   if (launcher.autoOrbit && state.searchingForOrbit) {
     const phase = (epoch + tick - id % 30 + 30) % 30;
-    if (phase === 0) state.currentOrbitSlot = launcher.targetOrbitSlot;
+    // DSP replaces the inactive slot (0) with the preferred orbit before
+    // testing the search cursor. An unavailable alternative cannot displace it.
+    state.currentOrbitSlot = launcher.targetOrbitSlot;
     if (phase === 15) {
       state.nextCandidateSlot = nextConfiguredSlot(config, state.nextCandidateSlot);
-      state.currentOrbitSlot = state.nextCandidateSlot;
+      if (evaluate(system, state.nextCandidateSlot, state.outletHeight).available)
+        state.currentOrbitSlot = state.nextCandidateSlot;
     }
   }
   const candidate = evaluate(system, state.currentOrbitSlot, state.outletHeight);

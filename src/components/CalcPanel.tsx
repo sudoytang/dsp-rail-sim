@@ -5,6 +5,7 @@ import type { CalcJob, CalcReport } from "../simulation/types";
 import type { WorkerResponse } from "../simulation/workerMessages";
 import { useAppStore } from "../state/store";
 import type { CalcRunState } from "../state/store";
+import { Atlas } from "./Atlas";
 import { CalcDialog } from "./CalcDialog";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -28,6 +29,7 @@ export function CalcPanel() {
   const setReport = useAppStore((state) => state.setReport);
   const setError = useAppStore((state) => state.setError);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [atlas, setAtlas] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [pendingDelete, setPendingDelete] = useState<CalcJob | null>(null);
   const [workerTick, setWorkerTick] = useState(0);
@@ -108,6 +110,9 @@ export function CalcPanel() {
   return (
     <section className="calc-section">
       <div className="section-title window-title"><div><span className="eyebrow">BATCH ANALYSIS</span><h2>Calculations</h2></div><button className="button primary small-button" onClick={() => setDialogOpen(true)}>Add calculation</button></div>
+      <button className="button atlas-open" onClick={() => setAtlas(true)}
+        disabled={!config.clouds.length || !config.bodies.some(b => b.kind === "rocky")}>Surface availability map</button>
+      {atlas && <Atlas onClose={() => setAtlas(false)} />}
       {jobs.length === 0 ? <div className="empty-calc"><p>No calculation runs yet. Add one to compare Ejectors over a shared time interval.</p><button className="button primary" onClick={() => setDialogOpen(true)}>Create first calculation</button></div> : (
         <div className="calc-pipeline">
           {[...jobs].reverse().map((job) => {

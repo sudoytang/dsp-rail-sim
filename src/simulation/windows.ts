@@ -38,10 +38,13 @@ export function* scanCalcJob(config: SimulationConfig, job: CalcJob): Generator<
     yield t / job.endSeconds;
   }
   let time = job.startSeconds;
-  const sample = (at: number): TickStatus[] => job.entries.map(({ launcherId }) => {
-    const visibility = simulation.visibilityFor(launcherId, at);
-    return { available: visibility.available, orbitSlot: visibility.currentOrbitSlot };
-  });
+  const sample = (at: number): TickStatus[] => {
+    simulation.advanceTo(at);
+    return job.entries.map(({ launcherId }) => {
+      const orbitSlot = simulation.availableSlot(launcherId);
+      return { available: orbitSlot !== 0, orbitSlot };
+    });
+  };
   let statuses = sample(time);
   const accumulators = statuses.map((status) => accumulator(status.available, time));
   let coverage = accumulator(statuses.some((status) => status.available), time);
@@ -86,6 +89,8 @@ export function* scanCalcJob(config: SimulationConfig, job: CalcJob): Generator<
   finish(coverage, job.endSeconds);
   const availableMachineSeconds = accumulators.reduce((sum, state) => sum + state.availableSeconds, 0);
   return {
+    world: structuredClone(config),
+    engineVersion: "dsp-1",
     jobId: job.id,
     startSeconds: job.startSeconds,
     endSeconds: job.endSeconds,

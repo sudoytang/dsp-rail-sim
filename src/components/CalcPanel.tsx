@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { downloadConfig } from "../simulation/io";
 import { activitySegments } from "../activity";
 import { formatDuration, formatPercent } from "../format";
 import type { CalcJob, CalcReport } from "../simulation/types";
 import type { WorkerResponse } from "../simulation/workerMessages";
-import { useAppStore } from "../state/store";
+import { physics, useAppStore } from "../state/store";
 import type { CalcRunState } from "../state/store";
 import { Atlas } from "./Atlas";
 import { CalcDialog } from "./CalcDialog";
@@ -34,6 +35,7 @@ export function CalcPanel() {
   const [pendingDelete, setPendingDelete] = useState<CalcJob | null>(null);
   const [workerTick, setWorkerTick] = useState(0);
   const activeId = useRef<string | null>(null);
+  const basis = physics(config);
   const workerRef = useRef<Worker | null>(null);
 
   useEffect(() => {
@@ -83,7 +85,7 @@ export function CalcPanel() {
     activeId.current = null;
     setCalcRun(id, { status: "outdated", progress: 0 });
     setWorkerTick((tick) => tick + 1);
-  }, [config, setCalcRun]);
+  }, [basis, setCalcRun]);
 
   useEffect(() => () => {
     workerRef.current?.terminate();
@@ -133,7 +135,7 @@ export function CalcPanel() {
               {(run.status === "failed" || run.status === "outdated") && <p className="run-message">{run.status === "failed" ? run.error : "The system or run definition changed. Run again for current results."}</p>}
               {open && <div className="calc-run-detail">
                 {report ? <CalcResults job={job} report={report} /> : <p className="run-detail-empty">No result is available for this run.</p>}
-                <div className="run-detail-actions"><span>Interval {formatDuration(job.startSeconds)} → {formatDuration(job.endSeconds)} · 0.5 s tick</span><button className="button secondary" onClick={() => runAgain(job.id)} disabled={run.status === "running" || run.status === "queued"}>Run again</button><button className="button danger-outline" onClick={() => setPendingDelete(job)}>Delete</button></div>
+                <div className="run-detail-actions"><span>Interval {formatDuration(job.startSeconds)} → {formatDuration(job.endSeconds)}</span><button className="button secondary" onClick={() => runAgain(job.id)} disabled={run.status === "running" || run.status === "queued"}>Run again</button><button className="button danger-outline" onClick={() => setPendingDelete(job)}>Delete</button></div>
               </div>}
             </article>;
           })}
@@ -151,6 +153,7 @@ function CalcResults({ job, report }: { job: CalcJob; report: CalcReport }) {
   const chart = activityChartPaths(segments, report.startSeconds, report.endSeconds);
   return (
     <div className="report calc-report">
+      {report.world && <button className="button secondary" onClick={() => downloadConfig(report.world!, "AU")}>Export run inputs</button>}
       <div className="ratio-card"><span>AGGREGATE MACHINE AVAILABILITY</span><strong>{formatPercent(report.aggregateRatio)}</strong></div>
       <div className="coverage-card"><span>System coverage</span><strong>{formatPercent(report.systemCoverageRatio)}</strong><small>At least one selected Ejector can launch</small></div>
       <div className="activity-chart-heading"><span>Working Ejectors</span><small>0–{report.launchers.length}</small></div>
@@ -162,7 +165,7 @@ function CalcResults({ job, report }: { job: CalcJob; report: CalcReport }) {
       <div className="timeline-labels"><span>{formatDuration(report.startSeconds)}</span><span>{formatDuration(report.endSeconds)}</span></div>
       <div className="calc-results-heading">Individual availability</div>
       <div className="individual-results">{report.launchers.map((result) => {
-        const launcher = config.launchers.find((item) => item.id === result.launcherId);
+        const launcher = (report.world ?? config).launchers.find((item) => item.id === result.launcherId);
         const usedOrbits = Object.entries(result.orbitUsageSeconds)
           .filter(([, seconds]) => seconds > 0)
           .sort(([, first], [, second]) => second - first)

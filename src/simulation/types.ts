@@ -105,6 +105,7 @@ export interface CloudOrbitCandidate {
 }
 
 export interface LauncherFiringState {
+  availableSlot?: number;
   aimY?: number;
   outletHeight?: number;
   charge?: number;
@@ -155,6 +156,8 @@ export interface LauncherCalcReport {
 }
 
 export interface CalcReport {
+  world?: SimulationConfig;
+  engineVersion?: string;
   jobId: string;
   startSeconds: number;
   endSeconds: number;

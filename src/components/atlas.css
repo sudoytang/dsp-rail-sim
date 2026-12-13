@@ -19,3 +19,4 @@
 .atlas-stats strong { color: #effaff; display: block; font-size: 20px; margin-top: 5px; }
 .atlas progress { flex: 1; accent-color: #43d1bb; }
 @media(max-width:650px) { .atlas fieldset { grid-template-columns: 1fr 1fr; } .atlas-stats {font-size: 10px;} }
+.atlas .atlas-precise { display:flex; align-items:center; grid-column:1/-1; }

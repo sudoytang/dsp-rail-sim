@@ -8,6 +8,7 @@ export interface AtlasRequest {
   slot: number;
   spacing: number;
   years: number;
+  precise?: boolean;
 }
 
 export interface Site {
@@ -41,21 +42,26 @@ export function* scanAtlas(request: AtlasRequest): Generator<number, Site[]> {
       sites.push({ lat, lon, ratio: 0, drift: 0 });
   }
   const launchers = sites.map(({ lat, lon }, i) => ({
-    id: "sample-" + i, name: "Sample " + i, bodyId,
+    // Each cell is an independent placement of the first machine, with identical search phase.
+    gameId: 1, id: "sample-" + i, name: "Sample " + i, bodyId,
     latitudeDeg: lat, longitudeDeg: lon, targetOrbitSlot: slot, autoOrbit: slot === 0,
   }));
   const duration = years * period;
-  const steps = Math.ceil(duration / SEARCH_TICK_SECONDS);
+  // Preview keeps the historical 4 Hz search model. Detailed scans follow CALC exactly.
+  const options = request.precise ? undefined : { tickSeconds: SEARCH_TICK_SECONDS };
+  const simulation = new LaunchSimulation({ ...config, launchers }, 0, undefined, options);
+  const interval = simulation.tickSeconds;
+  const steps = Math.ceil(duration / interval);
   if (!Number.isSafeInteger(steps)) throw new Error("Observation interval is too long.");
-  const simulation = new LaunchSimulation({ ...config, launchers });
   const halves = new Float64Array(sites.length);
   for (let step = 0; step < steps; step++) {
-    const t = step * SEARCH_TICK_SECONDS;
-    const end = Math.min(duration, t + SEARCH_TICK_SECONDS);
+    const t = step * interval;
+    const end = Math.min(duration, t + interval);
     const dt = end - t;
     const first = Math.max(0, Math.min(end, duration / 2) - t);
+    simulation.advanceTo(t);
     for (let i = 0; i < launchers.length; i++) {
-      if (!simulation.visibilityFor(launchers[i].id, t).available) continue;
+      if (!simulation.availableSlot(launchers[i].id)) continue;
       sites[i].ratio += dt;
       halves[i] += 2 * first - dt;
     }

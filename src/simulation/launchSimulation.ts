@@ -21,6 +21,7 @@ export class LaunchSimulation {
   readonly startSeconds: number;
   private readonly launchers = new Map<string, LauncherParameters>();
   private states = new Map<string, LauncherFiringState>();
+  private readonly checkpoints = new Map<number, Map<string, LauncherFiringState>>();
   private lastTickIndex: number;
   private lastSystem: SystemState;
   private lastSystemTime: number;
@@ -62,16 +63,28 @@ export class LaunchSimulation {
     if (timeSeconds < this.startSeconds) throw new Error("Query precedes simulation epoch");
     const targetTick = Math.floor((gameTick(timeSeconds) / GAME_TICKS_PER_SECOND + 1e-9) / this.tickSeconds);
     if (targetTick < this.lastTickIndex) {
-      this.lastTickIndex = Math.ceil(this.startSeconds / this.tickSeconds) - 1;
-      this.lastSystem = systemState(this.config, this.startSeconds);
-      this.lastSystemTime = this.startSeconds;
-      for (const launcher of this.launchers.values()) {
-        this.states.set(launcher.id, initialFiringState(this.config, launcher, this.lastSystem));
+      const index = Math.max(-1, ...[...this.checkpoints.keys()].filter(i => i <= targetTick));
+      if (index >= 0) {
+        this.lastTickIndex = index;
+        this.lastSystemTime = index * this.tickSeconds;
+        this.lastSystem = systemState(this.config, this.lastSystemTime);
+        this.states = structuredClone(this.checkpoints.get(index)!);
+      } else {
+        this.lastTickIndex = Math.ceil(this.startSeconds / this.tickSeconds) - 1;
+        this.lastSystem = systemState(this.config, this.startSeconds);
+        this.lastSystemTime = this.startSeconds;
+        for (const launcher of this.launchers.values()) {
+          this.states.set(launcher.id, initialFiringState(this.config, launcher, this.lastSystem));
+        }
       }
     }
     while (this.lastTickIndex < targetTick) {
       this.lastTickIndex += 1;
       this.processTick(this.lastTickIndex * this.tickSeconds);
+      if (this.lastTickIndex % Math.max(1, Math.round(60 / this.tickSeconds)) === 0) {
+        this.checkpoints.set(this.lastTickIndex, structuredClone(this.states));
+        if (this.checkpoints.size > 61) this.checkpoints.delete(this.checkpoints.keys().next().value!);
+      }
     }
   }
 
@@ -92,6 +105,16 @@ export class LaunchSimulation {
       if (state) result[launcher.id] = visibilityForState(this.config, system, launcher, timeSeconds, state);
     }
     return result;
+  }
+
+  /** Read after advanceTo. Batch analysis needs no geometry objects or state copies. */
+  availableSlot(launcherId: string): number {
+    const state = this.states.get(launcherId);
+    if (!state) throw new Error("Unknown launcher " + launcherId);
+    if (state.availableSlot !== undefined) return state.availableSlot;
+    const cloud = cloudBySlot(this.config, state.currentOrbitSlot);
+    return cloud && orbitCandidate(this.config, this.lastSystem, this.launchers.get(launcherId)!, cloud, state.outletHeight).available
+      ? cloud.slot : 0;
   }
 
   stateFor(launcherId: string): LauncherFiringState {
@@ -148,6 +171,7 @@ function updateMachine(config: SimulationConfig, system: SystemState, launcher: 
   }
   const orbit = cloudBySlot(config, state.currentOrbitSlot);
   const candidate = orbit && orbitCandidate(config, system, launcher, orbit, state.outletHeight);
+  state.availableSlot = candidate?.available ? candidate.slot : 0;
   state.searchingForOrbit = launcher.autoOrbit && !candidate?.available;
   if (state.searchingForOrbit) state.currentOrbitSlot = 0;
   const elevation = state.searchingForOrbit ? 0 : candidate?.elevationDeg ?? 0;

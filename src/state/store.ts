@@ -53,6 +53,14 @@ interface AppState {
   deleteSelected: () => void;
 }
 
+export function physics(config: SimulationConfig) {
+  return JSON.stringify(config, (key, value) => key === "color" || key === "name" ? undefined : value);
+}
+
+function matches(report: CalcReport | undefined, config: SimulationConfig) {
+  return report?.world && report.engineVersion === "dsp-1" && physics(report.world) === physics(config);
+}
+
 const initialConfig = loadInitialConfig();
 const initialCalcJobs = loadCalcJobs();
 const initialCalcReports = loadCalcReports(initialCalcJobs);
@@ -67,7 +75,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   calcJobs: initialCalcJobs,
   calcRuns: Object.fromEntries(initialCalcJobs.map((job) => [
     job.id,
-    initialCalcReports[job.id] ? { status: "completed" as const, progress: 1 } : { status: "outdated" as const, progress: 0 },
+    matches(initialCalcReports[job.id], initialConfig) ? { status: "completed" as const, progress: 1 } : { status: "outdated" as const, progress: 0 },
   ])),
   reports: initialCalcReports,
   error: null,
@@ -94,7 +102,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       selection: config.launchers[0] ? { type: "launcher", id: config.launchers[0].id } : { type: "star", id: "star" },
       calcJobs,
       calcRuns: markRunsOutdated(filterRuns(get().calcRuns, calcJobs)),
-      reports: {},
       visibilities: {},
       error: null,
       currentTimeSeconds: 0,
@@ -103,7 +110,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   updateConfig: (recipe) => {
     const config = structuredClone(get().config);
     recipe(config);
-    set({ config, calcRuns: markRunsOutdated(get().calcRuns), reports: {}, visibilities: {}, error: null });
+    if (physics(config) === physics(get().config)) set({ config });
+    else set({ config, calcRuns: markRunsOutdated(get().calcRuns), visibilities: {}, error: null });
   },
   addBody: (body) => {
     get().updateConfig((config) => { config.bodies.push(body); });

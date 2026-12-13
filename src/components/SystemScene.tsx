@@ -1,5 +1,5 @@
 import { skyDome, photosphere, corona, planetMaterial } from "../rendering/stellar";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Line2 } from "three/addons/lines/Line2.js";
@@ -17,6 +17,7 @@ import type { Selection } from "../state/store";
 const VISIBILITY_REFRESH_MS = 50;
 
 interface WorldObjects {
+  physical: boolean;
   root: THREE.Group;
   bodyMeshes: Map<string, THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>>;
   moonOrbits: Map<string, Line2>;
@@ -30,10 +31,11 @@ interface WorldObjects {
 }
 
 export function SystemScene() {
+  const [physical, setPhysical] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const worldRef = useRef<WorldObjects | null>(null);
-  const fleetRef = useRef<{ simulation: LaunchSimulation; config: SimulationConfig; lastTime: number } | null>(null);
+  const fleetRef = useRef<{ simulation: LaunchSimulation; config: SimulationConfig } | null>(null);
   const timeRef = useRef(useAppStore.getState().currentTimeSeconds);
   const config = useAppStore((state) => state.config);
   const selection = useAppStore((state) => state.selection);
@@ -127,12 +129,11 @@ export function SystemScene() {
         if (visibilityNeedsRefresh && now - lastVisibility > VISIBILITY_REFRESH_MS) {
           try {
             let fleet = fleetRef.current;
-            if (!fleet || fleet.config !== currentConfig || timeRef.current < fleet.lastTime) {
-              fleet = { simulation: new LaunchSimulation(currentConfig, 0), config: currentConfig, lastTime: 0 };
+            if (!fleet || fleet.config !== currentConfig) {
+              fleet = { simulation: new LaunchSimulation(currentConfig, 0), config: currentConfig };
               fleetRef.current = fleet;
             }
             latestVisibilities = fleet.simulation.visibilitySnapshot(timeRef.current);
-            fleet.lastTime = timeRef.current;
             state.setVisibilities(latestVisibilities);
           } catch (error) {
             state.setError(String(error));
@@ -171,11 +172,11 @@ export function SystemScene() {
     }
     const width = containerRef.current?.clientWidth || 1;
     const height = containerRef.current?.clientHeight || 1;
-    worldRef.current = buildWorld(config, width, height);
-    fleetRef.current = null;
+    worldRef.current = buildWorld(config, width, height, physical);
+    if (fleetRef.current?.config !== config) fleetRef.current = null;
     scene.add(worldRef.current.root);
     timeRef.current = useAppStore.getState().currentTimeSeconds;
-  }, [config]);
+  }, [config, physical]);
 
   useEffect(() => {
     const world = worldRef.current;
@@ -185,18 +186,19 @@ export function SystemScene() {
       mesh.material.emissive.set(active ? "#2563eb" : "#000000");
       mesh.material.emissiveIntensity = active ? 0.18 : 0;
     }
-  }, [selection, config]);
+  }, [selection, config, physical]);
 
   return (
     <div className="scene-wrap">
       <div className="scene" ref={containerRef} />
-      <div className="scene-topline"><span className="live-pill"><i /> LIVE ORBITAL VIEW</span><span>Display scale · compressed</span></div>
+      <div className="scene-topline"><span className="live-pill"><i /> LIVE ORBITAL VIEW</span><button className="scale-mode" aria-pressed={physical} onClick={() => setPhysical(v => !v)}
+          title="Switch between schematic and true distances. Markers are illustrative.">{physical ? "True scale" : "Compressed"} ⇄</button></div>
       <div className="scene-help">Drag to orbit · Scroll to zoom · Click an object to inspect</div>
     </div>
   );
 }
 
-function buildWorld(config: SimulationConfig, width: number, height: number): WorldObjects {
+function buildWorld(config: SimulationConfig, width: number, height: number, physical: boolean): WorldObjects {
   const root = new THREE.Group();
   const bodyMeshes = new Map<string, THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>>();
   const moonOrbits = new Map<string, Line2>();
@@ -207,22 +209,22 @@ function buildWorld(config: SimulationConfig, width: number, height: number): Wo
   const pickables: THREE.Object3D[] = [];
 
   const star = new THREE.Mesh(
-    new THREE.SphereGeometry(displayStarRadius(config), 48, 32),
+    new THREE.SphereGeometry(displayStarRadius(config, physical), 48, 32),
     photosphere(),
   );
   star.userData.selection = { type: "star", id: "star" };
   root.add(star);
   pickables.push(star);
-  root.add(corona(displayStarRadius(config)));
+  root.add(corona(displayStarRadius(config, physical)));
 
   for (const body of config.bodies) {
     const basis = config.epochTick === undefined ? orbitalBasis(body.orbit.inclinationDeg, body.orbit.ascendingNodeDeg) : bodyOrbitBasis(body, config);
-    const radius = body.parentId ? displayMoonOrbitRadius(body.orbit.radiusM) : displayOrbitRadius(body.orbit.radiusM);
+    const radius = body.parentId ? displayMoonOrbitRadius(body.orbit.radiusM, physical) : displayOrbitRadius(body.orbit.radiusM, physical);
     const orbit = createOrbitLine(radius, basis.p, basis.q, body.parentId ? "#3b4d63" : "#35465d", 0.85, resolution, lineMaterials, body.parentId ? 1 : 1.15);
     root.add(orbit);
     if (body.parentId) moonOrbits.set(body.id, orbit);
     const material = planetMaterial(body.kind === "giant");
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(displayBodyRadius(body), 32, 24), material);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(displayBodyRadius(body, physical), 32, 24), material);
     mesh.userData.selection = { type: "body", id: body.id };
     root.add(mesh);
     bodyMeshes.set(body.id, mesh);
@@ -236,7 +238,7 @@ function buildWorld(config: SimulationConfig, width: number, height: number): Wo
   for (const cloud of config.clouds) {
     const basis = orbitalBasis(cloud.inclinationDeg, cloud.ascendingNodeDeg);
     const geometry = new LineGeometry();
-    geometry.setPositions(orbitPositions(displayOrbitRadius(cloud.radiusM), basis.p, basis.q, 360));
+    geometry.setPositions(orbitPositions(displayOrbitRadius(cloud.radiusM, physical), basis.p, basis.q, 360));
     const material = new LineMaterial({ color: cloud.color, linewidth: 1.55, transparent: true, opacity: 0.9, resolution });
     const line = new Line2(geometry, material);
     line.frustumCulled = false;
@@ -280,7 +282,7 @@ function buildWorld(config: SimulationConfig, width: number, height: number): Wo
     root.add(sails);
     launchers.set(item.id, { mesh, upLine, aimLine, sails });
   }
-  return { root, bodyMeshes, moonOrbits, axes, cloudLines, lineMaterials, launchers, pickables, lastColorVisibility: null, lastColorLauncherId: null };
+  return { physical, root, bodyMeshes, moonOrbits, axes, cloudLines, lineMaterials, launchers, pickables, lastColorVisibility: null, lastColorLauncherId: null };
 }
 
 function updateWorld(world: WorldObjects, config: SimulationConfig, system: SystemState, timeSeconds: number, visibilities: Record<string, VisibilityState> | null): void {
@@ -299,15 +301,18 @@ function updateWorld(world: WorldObjects, config: SimulationConfig, system: Syst
     if (!visual || !body || !bodyMesh) continue;
     const state = launcherState(launcher, system);
     const up = toThree(state.up);
-    visual.mesh.position.copy(bodyMesh.position).addScaledVector(up, displayBodyRadius(body) + 0.08);
+    const height = visibilities?.[launcher.id]?.state.outletHeight ?? 0;
+    visual.mesh.scale.setScalar(world.physical ? 0.06 : 1);
+    visual.mesh.position.copy(bodyMesh.position).addScaledVector(up,
+      displayBodyRadius(body, world.physical) + (world.physical ? height / 4000 : 0.08));
     visual.upLine.position.copy(visual.mesh.position);
-    setLinePoints(visual.upLine, new THREE.Vector3(), up.clone().multiplyScalar(1.25));
+    setLinePoints(visual.upLine, new THREE.Vector3(), up.clone().multiplyScalar(world.physical ? .12 : 1.25));
     const visibility = visibilities?.[launcher.id];
     const cloud = config.clouds.find((item) => item.id === visibility?.currentCloudId);
     const insertion = visibility?.candidate?.available ? visibility.candidate.insertionPoint : null;
     if (cloud && insertion) {
       const start = visual.mesh.position;
-      const end = displayCloudPoint(insertion, cloud.radiusM);
+      const end = displayCloudPoint(insertion, cloud.radiusM, world.physical);
       setLinePoints(visual.aimLine, start, end);
       visual.aimLine.visible = true;
       visual.sails.visible = true;
@@ -345,17 +350,18 @@ function updateBody(world: WorldObjects, system: SystemState, body: BodyParamete
   const mesh = world.bodyMeshes.get(body.id);
   const state = system.bodies.get(body.id);
   if (!mesh || !state) return;
+  const physical = world.physical;
   const direction = toThree(state.center);
   if (body.parentId) direction.sub(toThree(system.bodies.get(body.parentId)!.center));
   direction.normalize();
   const parent = body.parentId ? world.bodyMeshes.get(body.parentId) : null;
-  const radius = body.parentId ? displayMoonOrbitRadius(body.orbit.radiusM) : displayOrbitRadius(body.orbit.radiusM);
+  const radius = body.parentId ? displayMoonOrbitRadius(body.orbit.radiusM, physical) : displayOrbitRadius(body.orbit.radiusM, physical);
   mesh.position.copy(direction.multiplyScalar(radius));
   if (parent) mesh.position.add(parent.position);
   const axis = world.axes.get(body.id);
   if (axis) {
     axis.position.copy(mesh.position);
-    const directionAxis = toThree(state.axis).multiplyScalar(displayBodyRadius(body) * 1.8);
+    const directionAxis = toThree(state.axis).multiplyScalar(displayBodyRadius(body, world.physical) * 1.8);
     setLinePoints(axis, directionAxis.clone().multiplyScalar(-1), directionAxis);
   }
 }

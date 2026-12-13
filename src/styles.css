@@ -347,3 +347,4 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .time-slider { order: 5; flex-basis: 100%; }
   .scene-help { display: none; }
 }
+.scene-topline .scale-mode { pointer-events:auto; font:inherit; color:#bfdbef; padding:6px 9px; border:1px solid #314561; border-radius:5px; background:#081220ce; cursor:pointer; }

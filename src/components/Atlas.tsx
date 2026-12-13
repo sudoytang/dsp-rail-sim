@@ -11,12 +11,14 @@ const degree = (value: number, axis: string) => Math.abs(value) + "°" + (value 
 function Surface({ sites, spacing }: { sites: Site[]; spacing: number }) {
   const best = sites.reduce((a,b) => a.ratio >= b.ratio ? a : b);
   const [point, setPoint] = useState(best);
+  const latitude = sites.filter(site => site.lat === point.lat);
+  const latitudeMean = latitude.reduce((sum, site) => sum + site.ratio, 0) / latitude.length;
   const drift = Math.max(...sites.map(site => site.drift));
   const columns = 360 / spacing;
   return <>
     <div className="atlas-plot">
       <div className="atlas-y">{["90°N","60°N","30°N","0°","30°S","60°S","90°S"].map(s => <span key={s}>{s}</span>)}</div>
-      <div className="atlas-grid" style={{ gridTemplateColumns: "repeat(" + columns + ",1fr)" }}>
+      <div className="atlas-grid" style={{ gridTemplateColumns: "repeat(" + columns + ",1fr)", gridAutoRows: "1fr" }}>
         {sites.map((site,i) => {
           const color = site.ratio * (palette.length - 1);
           const label = degree(site.lat,"NS") + " " + degree(site.lon,"EW") + " · " + percent(site.ratio);
@@ -36,6 +38,7 @@ function Surface({ sites, spacing }: { sites: Site[]; spacing: number }) {
       <div>★ Best sampled site<strong>{percent(best.ratio)}</strong></div>
       <div>Max half-to-half change<strong>{(drift * 100).toFixed(1)} pp</strong></div>
     </div>
+    <p>Mean at {degree(point.lat,"NS")} across {latitude.length} {latitude.length === 1 ? "site" : "longitudes"} · <b>{percent(latitudeMean)}</b></p>
     <p>{sites.length} sites · Select a cell to inspect it. Change compares the two halves of this run in percentage points. Extend the window if it is large.</p>
   </>;
 }
@@ -46,6 +49,7 @@ export function Atlas({ onClose }: { onClose: () => void }) {
   const bodies = config.bodies.filter(b => b.kind === "rocky");
   const initial = selection.type === "launcher" ? config.launchers.find(l => l.id === selection.id)?.bodyId : selection.id;
   const [bodyId, setBody] = useState(bodies.find(b => b.id === initial)?.id ?? bodies[0]?.id);
+  const [precise, setPrecise] = useState(false);
   const [slot, setSlot] = useState(0);
   const [spacing, setSpacing] = useState(15);
   const [years, setYears] = useState(2);
@@ -65,7 +69,7 @@ export function Atlas({ onClose }: { onClose: () => void }) {
       if (!("progress" in data)) stop();
     };
     task.onerror = e => { if (worker.current === task) { stop(); setResult({ error: e.message }); } };
-    task.postMessage({ config, bodyId, spacing, years, slot });
+    task.postMessage({ config, bodyId, spacing, years, slot, precise });
   };
   return <Modal title="Surface availability" eyebrow="PLANET ATLAS" wide onClose={onClose}>
     <div className="atlas">
@@ -83,8 +87,10 @@ export function Atlas({ onClose }: { onClose: () => void }) {
         <label>Window<select value={years} onChange={e => setYears(+e.target.value)}>
           {[1,2,4].map(n => <option key={n} value={n}>{n} × year</option>)}
         </select></label>
+        {config.epochTick !== undefined && <label className="atlas-precise"><input type="checkbox" checked={precise}
+          onChange={e => setPrecise(e.target.checked)}/> Match CALC · 60 Hz, slower</label>}
       </fieldset>
-      <p>From t = 0 · {(stellarYear(config,bodyId) * years / 60).toFixed(1)} min. One year follows the orbit around the star, using the parent for moons. This is a finite sample in simulator coordinates.</p>
+      <p>{precise ? "Detailed scan" : "4 Hz preview · approximate search"} · From t = 0 · {(stellarYear(config,bodyId) * years / 60).toFixed(1)} min. One year follows the orbit around the star, using the parent for moons. Finite sample · {config.epochTick === undefined ? "legacy coordinates" : "DSP globe coordinates"}.</p>
       {result && "sites" in result && <Surface sites={result.sites} spacing={spacing}/>}
       {result && "error" in result && <p role="alert">{result.error}</p>}
       <div className="atlas-actions">

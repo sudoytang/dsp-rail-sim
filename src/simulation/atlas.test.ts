@@ -17,16 +17,17 @@ it("uses the parent year for a moon and rejects non-solid targets", () => {
 
 it.each([0,1])("matches CALC for orbit policy %i over fractional years", slot => {
   const config = createDefaultConfig();
-  config.bodies[0].orbit.periodSeconds = 17.43;
+  config.bodies[0].orbit.periodSeconds = 3.43;
+  config.epochTick = 61;
   const bodyId = "planet-1";
-  const sites = finish(scanAtlas({config,bodyId,slot,years:2,spacing:30}));
+  const sites = finish(scanAtlas({config,bodyId,slot,years:2,spacing:30,precise:true}));
   expect(sites).toHaveLength(62);
   for (const site of sites) {
     const launcher = { ...config.launchers[0], latitudeDeg:site.lat, longitudeDeg:site.lon,
       autoOrbit:slot===0, targetOrbitSlot:slot };
     const ratio = (startSeconds:number,endSeconds:number) => finish(scanCalcJob({...config,launchers:[launcher]},
       {id:"job",name:"job",startSeconds,endSeconds,entries:[{launcherId:launcher.id}]})).aggregateRatio;
-    expect(site.ratio).toBeCloseTo(ratio(0,34.86),9);
-    expect(site.drift).toBeCloseTo(Math.abs(ratio(0,17.43)-ratio(17.43,34.86)),9);
+    expect(site.ratio).toBeCloseTo(ratio(0,6.86),9);
+    expect(site.drift).toBeCloseTo(Math.abs(ratio(0,3.43)-ratio(3.43,6.86)),9);
   }
 });

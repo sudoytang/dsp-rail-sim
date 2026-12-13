@@ -1,5 +1,8 @@
 {
   "enabled": true,
+  "galaxySeed": 12345678,
+  "starCount": 64,
+  "allSolidPlanets": false,
   "speed": 10,
   "durationSeconds": 3600,
   "logEveryTicks": 6,
@@ -20,44 +23,38 @@
   ],
   "ejectors": [
     {
-      "dirX": 1.0,
-      "dirY": 0.0,
-      "dirZ": 0.0,
+      "latitudeDeg": 0,
+      "longitudeDeg": 90,
       "targetOrbitSlot": 1,
       "autoOrbit": false
     },
     {
-      "dirX": 0.866,
-      "dirY": 0.5,
-      "dirZ": 0.0,
+      "latitudeDeg": 30,
+      "longitudeDeg": 90,
       "targetOrbitSlot": 1,
       "autoOrbit": false
     },
     {
-      "dirX": 0.5,
-      "dirY": 0.866,
-      "dirZ": 0.0,
+      "latitudeDeg": 60,
+      "longitudeDeg": 90,
       "targetOrbitSlot": 2,
       "autoOrbit": false
     },
     {
-      "dirX": 0.0,
-      "dirY": 1.0,
-      "dirZ": 0.0,
+      "latitudeDeg": 90,
+      "longitudeDeg": 0,
       "targetOrbitSlot": 1,
       "autoOrbit": true
     },
     {
-      "dirX": 0.0,
-      "dirY": 0.7071,
-      "dirZ": 0.7071,
+      "latitudeDeg": 45,
+      "longitudeDeg": 180,
       "targetOrbitSlot": 2,
       "autoOrbit": true
     },
     {
-      "dirX": -0.7071,
-      "dirY": 0.7071,
-      "dirZ": 0.0,
+      "latitudeDeg": 45,
+      "longitudeDeg": -90,
       "targetOrbitSlot": 0,
       "autoOrbit": true
     }

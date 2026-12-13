@@ -1,0 +1,152 @@
+{
+  "version": 3,
+  "star": {
+    "id": "star",
+    "kind": "star",
+    "name": "AngelStern",
+    "radiusScale": 1.0088502168655396
+  },
+  "bodies": [
+    {
+      "id": "body-101",
+      "kind": "rocky",
+      "name": "AngelStern I",
+      "parentId": null,
+      "orbit": {
+        "radiusM": 15308.111906051636,
+        "inclinationDeg": 176.31766946135886,
+        "ascendingNodeDeg": 270.64750501780844,
+        "periodSeconds": 1329.3066247288186,
+        "initialPhaseDeg": 45.15830033729961
+      },
+      "axialTiltDeg": 170.13736045218133,
+      "tiltAzimuthDeg": -2.1265618708926652e-06,
+      "rotationPeriodSeconds": 290.87893217690186
+    },
+    {
+      "id": "body-102",
+      "kind": "giant",
+      "name": "AngelStern II",
+      "parentId": null,
+      "orbit": {
+        "radiusM": 38884.29403305054,
+        "inclinationDeg": 175.83863221573583,
+        "ascendingNodeDeg": 138.00780913387618,
+        "periodSeconds": 5381.508794034074,
+        "initialPhaseDeg": 82.40144728658998
+      },
+      "axialTiltDeg": 174.82303000599262,
+      "tiltAzimuthDeg": -179.99999884911415,
+      "rotationPeriodSeconds": 109.81537808328753
+    },
+    {
+      "id": "body-103",
+      "kind": "rocky",
+      "name": "AngelStern III",
+      "parentId": "body-102",
+      "orbit": {
+        "radiusM": 2571.486234664917,
+        "inclinationDeg": 167.3840421487769,
+        "ascendingNodeDeg": 356.67710577742827,
+        "periodSeconds": 984.0905803884327,
+        "initialPhaseDeg": 328.2609837771095
+      },
+      "axialTiltDeg": 177.15049582971923,
+      "tiltAzimuthDeg": 170.57452741744004,
+      "rotationPeriodSeconds": 1050.3413330708229,
+      "retrogradeRotation": true
+    },
+    {
+      "id": "body-104",
+      "kind": "rocky",
+      "name": "AngelStern IV",
+      "parentId": null,
+      "orbit": {
+        "radiusM": 95748.48175048828,
+        "inclinationDeg": 177.803258053014,
+        "ascendingNodeDeg": 143.94140028213548,
+        "periodSeconds": 20794.12119833052,
+        "initialPhaseDeg": 293.9217880775675
+      },
+      "axialTiltDeg": 179.8869301089972,
+      "tiltAzimuthDeg": -4.915525391909436e-05,
+      "rotationPeriodSeconds": 1564.0009294194822
+    }
+  ],
+  "clouds": [
+    {
+      "id": "cloud-1",
+      "slot": 1,
+      "name": "Swarm 1",
+      "radiusM": 20000.0,
+      "inclinationDeg": 45.00000482967316,
+      "ascendingNodeDeg": 90.0,
+      "color": "#60a5fa"
+    },
+    {
+      "id": "cloud-2",
+      "slot": 2,
+      "name": "Swarm 2",
+      "radiusM": 12000.0,
+      "inclinationDeg": 30.00000340285064,
+      "ascendingNodeDeg": -180.0,
+      "color": "#60a5fa"
+    }
+  ],
+  "launchers": [
+    {
+      "id": "launcher-1",
+      "name": "Ejector 1",
+      "bodyId": "body-103",
+      "latitudeDeg": 1.4011919535476125e-08,
+      "longitudeDeg": -76.7351142985648,
+      "targetOrbitSlot": 1,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-2",
+      "name": "Ejector 2",
+      "bodyId": "body-103",
+      "latitudeDeg": 30.000000377245485,
+      "longitudeDeg": -76.73511429856482,
+      "targetOrbitSlot": 1,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-3",
+      "name": "Ejector 3",
+      "bodyId": "body-103",
+      "latitudeDeg": 60.000003694757176,
+      "longitudeDeg": -76.73511429856475,
+      "targetOrbitSlot": 2,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-4",
+      "name": "Ejector 4",
+      "bodyId": "body-103",
+      "latitudeDeg": 90.0,
+      "longitudeDeg": 175.18482175513753,
+      "targetOrbitSlot": 1,
+      "autoOrbit": true
+    },
+    {
+      "id": "launcher-5",
+      "name": "Ejector 5",
+      "bodyId": "body-103",
+      "latitudeDeg": 44.99999997827159,
+      "longitudeDeg": -166.7351167813273,
+      "targetOrbitSlot": 2,
+      "autoOrbit": true
+    },
+    {
+      "id": "launcher-6",
+      "name": "Ejector 6",
+      "bodyId": "body-103",
+      "latitudeDeg": 44.999999981154204,
+      "longitudeDeg": 103.26489071039147,
+      "targetOrbitSlot": 0,
+      "autoOrbit": true
+    }
+  ]
+}

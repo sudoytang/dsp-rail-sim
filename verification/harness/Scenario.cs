@@ -1,4 +1,5 @@
 using System;
+using Newtonsoft.Json;
 
 namespace EjectorHarness
 {
@@ -7,6 +8,9 @@ namespace EjectorHarness
     [Serializable]
     public class Scenario
     {
+        public int galaxySeed = 12345678;
+        public int starCount = 64;
+        public bool allSolidPlanets = false;
         public bool enabled = true;
         public float speed = 10f;                  // game speed multiplier (target UPS = 60 * speed)
         public double durationSeconds = 3600;      // game-time duration
@@ -28,12 +32,16 @@ namespace EjectorHarness
     [Serializable]
     public class EjectorSpec
     {
-        // Position as a unit direction in the GAME's planet-local frame.
-        // Produced by the offline scenario generator after a probe run; the harness
-        // exports everything needed to map these to sim lat/lon in params.json.
-        public float dirX;
-        public float dirY;
-        public float dirZ;
+        // DSP globe coordinates, positive north and east.
+        [JsonRequired] public float latitudeDeg;
+        [JsonRequired] public float longitudeDeg;
+
+        [System.Runtime.Serialization.OnDeserialized]
+        private void Validate(System.Runtime.Serialization.StreamingContext context)
+        {
+            if (!(latitudeDeg >= -90 && latitudeDeg <= 90 && longitudeDeg >= -180 && longitudeDeg <= 180))
+                throw new JsonSerializationException("Expected latitudeDeg in [-90,90] and longitudeDeg in [-180,180]");
+        }
         public int targetOrbitSlot;      // 0 = none
         public bool autoOrbit;
     }

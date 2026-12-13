@@ -10,12 +10,13 @@ namespace EjectorHarness
 
         // The ejector currently being simulated on this thread; used to attribute fired sails.
         [System.ThreadStatic] internal static int CurrentEjectorId;
+        [System.ThreadStatic] private static Experiment currentRun;
 
         // Controlled condition: ejectors on the test planet always see full power.
         public static void ForcePowerPrefix(ref EjectorComponent __instance, ref float power)
         {
             CurrentEjectorId = __instance.id;
-            Experiment exp = Experiment.Current;
+            Experiment exp = currentRun = Experiment.ForPlanet(__instance.planetId);
             if (exp != null && exp.IsRunning && __instance.planetId == exp.PlanetId)
                 power = 1f;
         }
@@ -43,13 +44,14 @@ namespace EjectorHarness
                 Quaternion q = astroPoses[planetId].uRot * __instance.localRot;
                 aimSin = Maths.QInvRotate(q, dir).y;
             }
-            Experiment.Current?.OnEjectorTick(ref __instance, tick, aimSin);
+            currentRun?.OnEjectorTick(ref __instance, tick, aimSin);
+            currentRun = null;
         }
 
         // Every fired sail passes through here, tagged with its target orbit.
         public static void ShotPostfix(SailBullet bullet, int orbitId)
         {
-            Experiment.Current?.OnShot(bullet, orbitId, CurrentEjectorId);
+            currentRun?.OnShot(bullet, orbitId, CurrentEjectorId);
         }
 
         // New games otherwise play the landing prologue; the game's own skip path

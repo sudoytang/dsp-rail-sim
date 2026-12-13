@@ -20,13 +20,16 @@ namespace EjectorHarness
             throw new Exception("EM-Rail Ejector proto not found");
         }
 
-        // Place an ejector on the local planet at the given planet-local unit direction.
+        // Place an ejector using the same degrees as the DSP globe.
         // Returns the entity id; the ejector component id is entityPool[id].ejectorId.
-        public static int PlaceEjector(PlanetData planet, Vector3 localDir)
+        public static int PlaceEjector(PlanetData planet, float latitudeDeg, float longitudeDeg)
         {
             PlanetFactory factory = planet.factory;
-            Vector3 up = localDir.normalized;
-            Vector3 pos = up * planet.realRadius;
+            Vector3 pos = Maths.GetPosByLatitudeAndLongitude(latitudeDeg, longitudeDeg, planet.realRadius);
+            // Eliminate float cosine residue so longitude cannot shift a pole.
+            if (Mathf.Abs(latitudeDeg) == 90f)
+                pos = Vector3.up * (latitudeDeg > 0 ? planet.realRadius : -planet.realRadius);
+            Vector3 up = pos.normalized;
             Vector3 tangent = Vector3.Cross(up, Vector3.up);
             if (tangent.sqrMagnitude < 1e-6f) tangent = Vector3.Cross(up, Vector3.right);
             Quaternion rot = Quaternion.LookRotation(tangent.normalized, up);
@@ -38,7 +41,7 @@ namespace EjectorHarness
             data.rot = rot;
             int entityId = factory.AddEntityDataWithComponents(data, 0);
             if (entityId <= 0 || factory.entityPool[entityId].ejectorId <= 0)
-                throw new Exception("Failed to place ejector at " + localDir);
+                throw new Exception("Failed to place ejector at " + pos);
             return entityId;
         }
 

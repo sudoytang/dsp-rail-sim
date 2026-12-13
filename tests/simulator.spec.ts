@@ -205,3 +205,35 @@ test("calculates, inspects and invalidates a surface map", async ({ page }) => {
   await dialog.getByText("Cancel scan").click();
   await expect(dialog.getByText("Calculate map")).toBeVisible();
 });
+
+test("places a sampled site and compares stored runs after a reload", async ({page}) => {
+  await page.goto("/");
+  const calc = page.getByRole("tab", {name:"CALC", exact:true});
+  await calc.click();
+  await page.locator(".atlas-open").click();
+  const atlas = page.getByRole("dialog");
+  await atlas.getByLabel("Grid").selectOption("30");
+  await atlas.getByLabel("Window").selectOption("1");
+  await atlas.getByLabel("Swarm orbit").selectOption("1");
+  await atlas.getByText("Calculate map").click();
+  await atlas.locator(".atlas-grid button").first().click();
+  await atlas.getByText("Place ejector at selected site").click();
+  await expect(page.getByLabel("Latitude")).toHaveValue("90");
+  await calc.click();
+  await page.getByRole("button", {name:"Add calculation", exact:true}).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Interval end").fill("60");
+  await dialog.getByRole("button", {name:"Apply",exact:true}).click();
+  await expect(page.locator(".status-completed")).toBeVisible();
+  await page.locator(".calc-run-toggle").click();
+  await page.getByText("Run again", {exact:true}).click();
+  await expect(page.locator(".status-completed")).toBeVisible();
+  await page.getByText("Compare runs").click();
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await page.reload();
+  await calc.click();
+  await page.getByText("Compare runs").click();
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await page.getByRole("radio").last().check();
+  await expect(page.getByRole("radio").last()).toBeChecked();
+});

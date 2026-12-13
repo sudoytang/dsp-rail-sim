@@ -8,19 +8,24 @@ const palette = ["#15203f","#29376d","#2b5498","#227ab0","#129da9","#36c5a5","#9
 const percent = (value: number) => (value * 100).toFixed(1) + "%";
 const degree = (value: number, axis: string) => Math.abs(value) + "°" + (value ? axis[value > 0 ? 0 : 1] : "");
 
-function Surface({ sites, spacing }: { sites: Site[]; spacing: number }) {
+function Surface({ sites, spacing, place }: { sites: Site[]; spacing: number; place: (point: Site) => void }) {
   const best = sites.reduce((a,b) => a.ratio >= b.ratio ? a : b);
   const [point, setPoint] = useState(best);
+  const [absolute, setAbsolute] = useState(false);
+  const worst = Math.min(...sites.map(site => site.ratio));
+  const fixed = absolute || best.ratio - worst < 0.001;
+  const low = fixed ? 0 : worst;
+  const high = fixed ? 1 : best.ratio;
   const latitude = sites.filter(site => site.lat === point.lat);
   const latitudeMean = latitude.reduce((sum, site) => sum + site.ratio, 0) / latitude.length;
   const drift = Math.max(...sites.map(site => site.drift));
   const columns = 360 / spacing;
   return <>
     <div className="atlas-plot">
-      <div className="atlas-y">{["90°N","60°N","30°N","0°","30°S","60°S","90°S"].map(s => <span key={s}>{s}</span>)}</div>
+      <div className="atlas-y">{["90°N","60°N","30°N","0°","30°S","60°S","90°S"].map((s,i) => <span key={s} style={{top: ((i*30+spacing/2)/(180+spacing))*100+"%"}}>{s}</span>)}</div>
       <div className="atlas-grid" style={{ gridTemplateColumns: "repeat(" + columns + ",1fr)", gridAutoRows: "1fr" }}>
         {sites.map((site,i) => {
-          const color = site.ratio * (palette.length - 1);
+          const color = Math.max(0, Math.min(1, (site.ratio - low) / (high - low))) * (palette.length - 1);
           const label = degree(site.lat,"NS") + " " + degree(site.lon,"EW") + " · " + percent(site.ratio);
           return <button key={i} title={label} aria-label={label} aria-pressed={point === site}
             onFocus={() => setPoint(site)} onClick={() => setPoint(site)}
@@ -30,21 +35,26 @@ function Surface({ sites, spacing }: { sites: Site[]; spacing: number }) {
           </button>;
         })}
       </div>
-      <div className="atlas-x">{[-180,-90,0,90].map(deg => <span key={deg}>{degree(deg,"EW")}</span>)}</div>
+      <div className="atlas-x">{[-180,-90,0,90].map(deg => <span key={deg} style={{left: ((deg+180+spacing/2)/360)*100+"%"}}>{degree(deg,"EW")}</span>)}</div>
     </div>
-    <div className="atlas-key">0% <i style={{background: "linear-gradient(to right," + palette.join(",") + ")"}}/> 100%</div>
+    <div className="atlas-key">
+      <label><input type="checkbox" checked={absolute} onChange={e => setAbsolute(e.target.checked)} /> Fixed 0–100% scale</label>
+      {percent(low)} <i style={{background: "linear-gradient(to right," + palette.join(",") + ")"}}/> {percent(high)}
+    </div>
     <div className="atlas-stats">
       <div>Selected · {degree(point.lat,"NS")} {degree(point.lon,"EW")}<strong>{percent(point.ratio)}</strong></div>
       <div>★ Best sampled site<strong>{percent(best.ratio)}</strong></div>
       <div>Max half-to-half change<strong>{(drift * 100).toFixed(1)} pp</strong></div>
     </div>
     <p>Mean at {degree(point.lat,"NS")} across {latitude.length} {latitude.length === 1 ? "site" : "longitudes"} · <b>{percent(latitudeMean)}</b></p>
-    <p>{sites.length} sites · Select a cell to inspect it. Change compares the two halves of this run in percentage points. Extend the window if it is large.</p>
+    <button className="button secondary atlas-place" onClick={() => place(point)}>Place ejector at selected site</button>
+    <p>{sites.length} sites · Each models machine 1. Added machines may have different search timing. Extend the window if the two halves differ substantially.</p>
   </>;
 }
 
 export function Atlas({ onClose }: { onClose: () => void }) {
   const config = useAppStore(s => s.config);
+  const addLauncher = useAppStore(s => s.addLauncher);
   const selection = useAppStore(s => s.selection);
   const bodies = config.bodies.filter(b => b.kind === "rocky");
   const initial = selection.type === "launcher" ? config.launchers.find(l => l.id === selection.id)?.bodyId : selection.id;
@@ -72,6 +82,13 @@ export function Atlas({ onClose }: { onClose: () => void }) {
     task.postMessage({ config, bodyId, spacing, years, slot, precise });
   };
   const body = bodies.find(b => b.id === bodyId)!;
+  const place = ({ lat, lon }: Site) => {
+    addLauncher({
+      id: "launcher-" + crypto.randomUUID(), name: body.name + " · " + degree(lat,"NS") + " " + degree(lon,"EW"),
+      bodyId, latitudeDeg: lat, longitudeDeg: lon, targetOrbitSlot: slot, autoOrbit: slot === 0,
+    });
+    onClose();
+  };
   const duration = stellarYear(config, bodyId) * years;
   const rotations = duration / body.rotationPeriodSeconds;
   const offset = Math.abs(rotations - Math.round(rotations)) * 360;
@@ -95,8 +112,8 @@ export function Atlas({ onClose }: { onClose: () => void }) {
           onChange={e => setPrecise(e.target.checked)}/> Match CALC · 60 Hz, slower</label>}
       </fieldset>
       <p>{precise ? "Detailed scan · 60 Hz" : "4 Hz preview · approximate search"} · From t = 0 · {(duration / 60).toFixed(1)} min · {config.epochTick === undefined ? "legacy coordinates" : "DSP globe coordinates"}</p>
-      <p>{body.parentId ? "Year follows the parent’s orbit around the star." : "Year follows this planet’s orbit around the star."} {rotations.toFixed(2)} rotations, ending {offset.toFixed(1)}° from the initial spin phase. Other bodies may still be out of phase.</p>
-      {result && "sites" in result && <Surface sites={result.sites} spacing={spacing}/>}
+      <p>{body.parentId ? "Parent’s stellar year" : "Planet’s stellar year"} · {rotations.toFixed(2)} rotations · {offset.toFixed(1)}° spin offset. Other bodies may still be out of phase.</p>
+      {result && "sites" in result && <Surface sites={result.sites} spacing={spacing} place={place}/>}
       {result && "error" in result && <p role="alert">{result.error}</p>}
       <div className="atlas-actions">
         {result && "progress" in result && <><progress aria-label="Map progress" max={1} value={result.progress} />{percent(result.progress)}</>}

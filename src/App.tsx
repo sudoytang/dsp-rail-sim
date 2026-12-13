@@ -71,9 +71,9 @@ export default function App() {
     try {
       localStorage.setItem("dsp-rail-sim-calc-reports", JSON.stringify(calcReports));
     } catch {
-      return;
+      setError("Report history could not be saved. Export your inputs before closing this tab.");
     }
-  }, [calcReports]);
+  }, [calcReports, setError]);
 
   const importFile = async (file: File | undefined) => {
     if (!file) return;

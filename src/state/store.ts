@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { retainRun } from "../simulation/reports";
 import { createDspConfig } from "../simulation/config";
 import { parseConfig } from "../simulation/io";
 import type {
@@ -84,13 +85,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   setPlaying: (playing) => set({ playing }),
   setPlaybackSpeed: (playbackSpeed) => set({ playbackSpeed }),
   setVisibilities: (visibilities) => set({ visibilities }),
-  setReport: (jobId, report) => set((state) => ({ reports: { ...state.reports, [jobId]: report } })),
+  setReport: (jobId, report) => set((state) => ({
+    reports: { ...state.reports, [jobId]: retainRun(report, state.reports[jobId], Date.now()) },
+  })),
   setCalcRun: (jobId, run) => set((state) => ({ calcRuns: { ...state.calcRuns, [jobId]: run } })),
   queueCalcJob: (jobId) => {
-    const reports = { ...get().reports };
-    delete reports[jobId];
     set((state) => ({
-      reports,
       calcRuns: { ...state.calcRuns, [jobId]: { status: "queued", progress: 0 } },
     }));
   },

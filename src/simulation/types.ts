@@ -156,6 +156,8 @@ export interface LauncherCalcReport {
 }
 
 export interface CalcReport {
+  completedAt?: number;
+  history?: CalcReport[];
   world?: SimulationConfig;
   engineVersion?: string;
   jobId: string;

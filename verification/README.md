@@ -125,3 +125,17 @@ corresponds to epochTick/60 seconds in the game. The renderer uses the fixed pro
 rotation (-Z,-X,Y). Moon orbit frames inherit the primary orbit frame. Cloud normals
 are mapped from their exported planes. New systems use this mode. Old configs without
 epochTick keep their fitted reference frame, including their old longitudes.
+
+## Reusable placements (Harness 0.4)
+
+Pass `-Scenario verification/harness/groups.example.json` to the launcher. Grouped
+scenarios replace global ejectors and cannot use -AllSolidPlanets. The launcher
+checks group references before starting the game. A planet can bind multiple
+groups in list order. Missing and gaseous planets are logged and skipped.
+A run with no eligible planets emits status.json with NoTargets.
+
+For the browser, import a native world exported by native_config.py, select
+the star, then choose Apply Harness groups. The current world supplies the epoch
+and planets. Only the orbits and placements are replaced after confirmation.
+The stable key is planet ID, group ID and zero-based group index. Runtime ejector
+numbers are local to each factory.

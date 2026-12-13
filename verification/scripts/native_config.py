@@ -33,7 +33,10 @@ def convert(records):
             raise ValueError("All input files must come from one experiment")
         planet = record["planet"]["id"]
         for e in record["ejectors"]:
-            launchers.append(dict(id=f"launcher-{planet}-{e['ejectorId']}", name=f"{planet} / {e['ejectorId']}",
+            identity = f"launcher-{planet}-{e['ejectorId']}"
+            if e.get("groupId"):
+                identity = f"group-{planet}-{e['groupId']}-{e['groupIndex']}"
+            launchers.append(dict(id=identity, name=f"{planet} / {e['ejectorId']}",
                                   bodyId=f"body-{planet}", latitudeDeg=e["latitudeDeg"], longitudeDeg=e["longitudeDeg"],
                                   targetOrbitSlot=e["targetOrbitSlot"], autoOrbit=e["autoOrbit"]))
     return dict(version=3, epochTick=primary["setupTick"],

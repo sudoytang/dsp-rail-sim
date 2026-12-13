@@ -63,6 +63,8 @@ namespace EjectorHarness
             public double localAlt;
             public double pivotY, muzzleY;
             public int chargeSpend, coldSpend;
+            public string groupId;
+            public int groupIndex;
             public float latitudeDeg, longitudeDeg;
             public int targetOrbitSlot;
             public bool autoOrbit;
@@ -197,6 +199,8 @@ namespace EjectorHarness
                     muzzleY = ec.muzzleY,
                     chargeSpend = ec.chargeSpend,
                     coldSpend = ec.coldSpend,
+                    groupId = scenario.ejectors[i].groupId,
+                    groupIndex = scenario.ejectors[i].groupIndex,
                     latitudeDeg = scenario.ejectors[i].latitudeDeg,
                     longitudeDeg = scenario.ejectors[i].longitudeDeg,
                     targetOrbitSlot = scenario.ejectors[i].targetOrbitSlot,

@@ -4,6 +4,9 @@ import { readFile } from "node:fs/promises";
 test("renders WebGL and calculates multiple EM-Rail Ejectors in a worker", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && /WebGLProgram|Shader Error/.test(message.text())) errors.push(message.text());
+  });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "EM-Rail Ejector Simulator" })).toBeVisible();
   await expect(page.locator("canvas")).toBeVisible();

@@ -1,3 +1,4 @@
+import { skyDome, photosphere, corona, planetMaterial } from "../rendering/stellar";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -45,7 +46,7 @@ export function SystemScene() {
     sceneRef.current = scene;
     const camera = new THREE.PerspectiveCamera(48, 1, 0.05, 2_000);
     camera.up.set(0, 0, 1);
-    camera.position.set(16, -25, 20);
+    camera.position.set(17, -31, 19);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -63,14 +64,7 @@ export function SystemScene() {
     const light = new THREE.PointLight("#fff0d1", 850, 0, 1.6);
     scene.add(light);
     scene.add(createStarfield());
-    const grid = new THREE.PolarGridHelper(45, 16, 8, 96, "#1b293c", "#142033");
-    grid.rotation.x = Math.PI / 2;
-    grid.renderOrder = -100;
-    const gridMaterial = grid.material as THREE.LineBasicMaterial;
-    gridMaterial.depthWrite = false;
-    gridMaterial.transparent = true;
-    gridMaterial.opacity = 0.8;
-    scene.add(grid);
+    scene.add(skyDome());
 
     const resize = () => {
       const width = container.clientWidth;
@@ -161,6 +155,7 @@ export function SystemScene() {
       controls.dispose();
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      disposeObject(scene);
       renderer.dispose();
       renderer.domElement.remove();
       sceneRef.current = null;
@@ -188,7 +183,7 @@ export function SystemScene() {
     for (const [id, mesh] of world.bodyMeshes) {
       const active = selection.type === "body" && selection.id === id;
       mesh.material.emissive.set(active ? "#2563eb" : "#000000");
-      mesh.material.emissiveIntensity = active ? 0.65 : 0;
+      mesh.material.emissiveIntensity = active ? 0.18 : 0;
     }
   }, [selection, config]);
 
@@ -213,28 +208,20 @@ function buildWorld(config: SimulationConfig, width: number, height: number): Wo
 
   const star = new THREE.Mesh(
     new THREE.SphereGeometry(displayStarRadius(config), 48, 32),
-    new THREE.MeshBasicMaterial({ color: "#ffd58a" }),
+    photosphere(),
   );
   star.userData.selection = { type: "star", id: "star" };
   root.add(star);
   pickables.push(star);
-  const glow = new THREE.Mesh(
-    new THREE.SphereGeometry(displayStarRadius(config) * 1.16, 32, 24),
-    new THREE.MeshBasicMaterial({ color: "#fb923c", transparent: true, opacity: 0.12, side: THREE.BackSide }),
-  );
-  root.add(glow);
+  root.add(corona(displayStarRadius(config)));
 
   for (const body of config.bodies) {
     const basis = config.epochTick === undefined ? orbitalBasis(body.orbit.inclinationDeg, body.orbit.ascendingNodeDeg) : bodyOrbitBasis(body, config);
     const radius = body.parentId ? displayMoonOrbitRadius(body.orbit.radiusM) : displayOrbitRadius(body.orbit.radiusM);
-    const orbit = createOrbitLine(radius, basis.p, basis.q, body.parentId ? "#3b4d63" : "#35465d", 0.85, resolution, lineMaterials, body.parentId ? 1.4 : 1.5);
+    const orbit = createOrbitLine(radius, basis.p, basis.q, body.parentId ? "#3b4d63" : "#35465d", 0.85, resolution, lineMaterials, body.parentId ? 1 : 1.15);
     root.add(orbit);
     if (body.parentId) moonOrbits.set(body.id, orbit);
-    const material = new THREE.MeshStandardMaterial({
-      color: body.kind === "rocky" ? "#6f9fba" : "#c79a72",
-      roughness: body.kind === "rocky" ? 0.85 : 0.65,
-      metalness: 0.05,
-    });
+    const material = planetMaterial(body.kind === "giant");
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(displayBodyRadius(body), 32, 24), material);
     mesh.userData.selection = { type: "body", id: body.id };
     root.add(mesh);
@@ -250,7 +237,7 @@ function buildWorld(config: SimulationConfig, width: number, height: number): Wo
     const basis = orbitalBasis(cloud.inclinationDeg, cloud.ascendingNodeDeg);
     const geometry = new LineGeometry();
     geometry.setPositions(orbitPositions(displayOrbitRadius(cloud.radiusM), basis.p, basis.q, 360));
-    const material = new LineMaterial({ color: cloud.color, linewidth: 2, transparent: true, opacity: 0.9, resolution });
+    const material = new LineMaterial({ color: cloud.color, linewidth: 1.55, transparent: true, opacity: 0.9, resolution });
     const line = new Line2(geometry, material);
     line.frustumCulled = false;
     root.add(line);
@@ -347,9 +334,9 @@ function updateWorld(world: WorldObjects, config: SimulationConfig, system: Syst
       if (!item) continue;
       const base = new THREE.Color(item.color);
       const firing = selectedVisibility?.currentOrbitSlot === item.slot && selectedVisibility.available;
-      const color = firing ? new THREE.Color("#34d399") : base.clone().multiplyScalar(0.45);
+      const color = firing ? new THREE.Color("#34d399") : base.clone().multiplyScalar(0.63);
       line.material.color.copy(color);
-      line.material.opacity = firing ? 1 : 0.8;
+      line.material.opacity = firing ? 1 : 0.74;
     }
   }
 }
@@ -432,30 +419,35 @@ function createSailTexture(): THREE.CanvasTexture {
 }
 
 function createStarfield(): THREE.Points {
-  const positions = new Float32Array(1_200 * 3);
+  const positions = new Float32Array(18_000 * 3);
+  const colors = new Float32Array(positions.length);
   let seed = 42;
   const random = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  for (let index = 0; index < 1_200; index += 1) {
-    const radius = 180 + random() * 300;
+  for (let index = 0; index < 18_000; index += 1) {
+    const radius = 320 + random() * 450;
     const theta = random() * Math.PI * 2;
     const phi = Math.acos(2 * random() - 1);
+    const intensity = .025 + Math.pow(random(), 6) * 1.4;
+    const tint = random();
+    colors.set([intensity*(.55+tint*.55), intensity*.88, intensity*(1.6-tint)], index*3);
     positions[index * 3] = radius * Math.sin(phi) * Math.cos(theta);
     positions[index * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
     positions[index * 3 + 2] = radius * Math.cos(phi);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  return new THREE.Points(geometry, new THREE.PointsMaterial({ color: "#94a3b8", size: 0.35, sizeAttenuation: true }));
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return new THREE.Points(geometry, new THREE.PointsMaterial({ vertexColors: true, size: 1.65, sizeAttenuation: true }));
 }
 
 function disposeObject(root: THREE.Object3D): void {
   const textures = new Set<THREE.Texture>();
   root.traverse((object) => {
-    if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
-      object.geometry.dispose();
+    if (object instanceof THREE.Sprite || object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
+      if (!(object instanceof THREE.Sprite)) object.geometry.dispose();
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of materials) {
         if ("map" in material && material.map instanceof THREE.Texture) textures.add(material.map);

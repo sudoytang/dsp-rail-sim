@@ -269,3 +269,35 @@ test("opens a satellite as information and keeps its map in CALC", async ({ page
   await page.locator(".map-run").getByText("Delete").click();
   await expect(page.locator(".map-run")).toHaveCount(0);
 });
+
+test("selects and restores a 1° map and cancels a detailed scan", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Terran I TERRESTRIAL", exact: true }).click();
+  await page.locator(".planet-info").getByText("Edit").click();
+  await page.getByLabel("Orbital period").fill("10");
+  await page.getByLabel("Orbital period").press("Tab");
+  await page.locator(".planet-done").click();
+  await page.locator(".planet-info .atlas-open").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Grid").selectOption("1");
+  await dialog.getByLabel("Simulation rate").selectOption("1");
+  await dialog.getByText("Calculate map").click();
+  const grid = dialog.locator(".atlas-fine canvas");
+  await expect(grid).toBeVisible({ timeout: 20000 });
+  const box = (await grid.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 180.5 / 360, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(dialog.locator(".atlas-stats")).toContainText("Selected · 0° 0°");
+  await grid.press("ArrowRight");
+  await expect(dialog.locator(".atlas-stats")).toContainText("1°E");
+  await page.reload();
+  await page.getByRole("tab", { name: "CALC", exact: true }).click();
+  await page.locator(".map-run .calc-run-toggle").click();
+  await expect(grid).toBeVisible();
+  await dialog.getByLabel("Simulation rate").selectOption("60");
+  await dialog.getByText("Calculate map").click();
+  await dialog.getByText("Cancel scan").click();
+  await expect(dialog.getByText("Calculate map")).toBeVisible();
+});

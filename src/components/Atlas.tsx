@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { stellarYear, type AtlasMessage, type AtlasRequest, type Site } from "../simulation/atlas";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { gridSites, gridSteps, stellarYear, type AtlasMessage, type AtlasRequest, type Site } from "../simulation/atlas";
 import { storageKey } from "../storage";
 import { physics, useAppStore } from "../state/store";
 import { Modal } from "./Modal";
@@ -9,21 +9,75 @@ const palette = ["#15203f","#29376d","#2b5498","#227ab0","#129da9","#36c5a5","#9
 const percent = (value: number) => (value * 100).toFixed(1) + "%";
 const degree = (value: number, axis: string) => Math.abs(value) + "°" + (value ? axis[value > 0 ? 0 : 1] : "");
 
+function FineGrid({ sites, spacing, low, high, best, point, setPoint }: {
+  sites: Site[]; spacing: number; low: number; high: number;
+  best: Site; point: Site; setPoint: (point: Site) => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const cols = 360 / spacing;
+  const rows = 180 / spacing + 1;
+  useEffect(() => {
+    const ctx = canvas.current!.getContext("2d")!;
+    const colors = palette.map(hex => [1,3,5].map(i => parseInt(hex.slice(i,i+2), 16)));
+    const image = ctx.createImageData(cols, rows);
+    for (let i = 0; i < cols * rows; i++) {
+      const site = sites[Math.max(0, Math.min(sites.length - 1, i - cols + 1))];
+      const t = Math.max(0, Math.min(1, (site.ratio - low) / (high - low))) * (colors.length - 1);
+      const a = colors[Math.floor(t)], b = colors[Math.ceil(t)];
+      for (let c = 0; c < 3; c++) image.data[4*i+c] = a[c] + (b[c]-a[c]) * (t % 1);
+      image.data[4*i+3] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
+  }, [sites, cols, rows, low, high]);
+
+  function select(col: number, row: number) {
+    const index = 1 + (row-1)*cols + (col+cols)%cols;
+    setPoint(row <= 0 ? sites[0] : row >= rows-1 ? sites[sites.length-1] : sites[index]);
+  }
+  function pointer(e: React.PointerEvent<HTMLCanvasElement>) {
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = Math.floor((e.clientX-box.left)*cols/box.width);
+    select(Math.max(0, Math.min(cols-1, x)), Math.floor((e.clientY-box.top)*rows/box.height));
+  }
+  const position = (s: Site) => ({
+    left: ((s.lon+180+spacing/2)/360)*100+"%",
+    top: ((90-s.lat+spacing/2)/(180+spacing))*100+"%",
+  });
+  return <div className="atlas-fine">
+    <canvas ref={canvas} width={cols} height={rows} tabIndex={0}
+      aria-label={"Use arrow keys to select a site. " + degree(point.lat,"NS")+" "+degree(point.lon,"EW")+" "+percent(point.ratio)}
+      onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); pointer(e); }}
+      onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) pointer(e); }}
+      onKeyDown={e => {
+        const dx = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
+        const dy = Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
+        if (!dx && !dy) return;
+        e.preventDefault();
+        select((point.lon+180)/spacing+dx, (90-point.lat)/spacing+dy);
+      }} />
+    <span style={position(best)}>★</span>
+    <i style={position(point)} />
+  </div>;
+}
+
 function Surface({ sites, spacing, place }: { sites: Site[]; spacing: number; place: (point: Site) => void }) {
-  const best = sites.reduce((a,b) => a.ratio >= b.ratio ? a : b);
+  const { best, worst, drift } = useMemo(() => ({
+    best: sites.reduce((a,b) => a.ratio >= b.ratio ? a : b),
+    worst: sites.reduce((min,s) => Math.min(min,s.ratio), 1),
+    drift: sites.reduce((max,s) => Math.max(max,s.drift), 0),
+  }), [sites]);
   const [point, setPoint] = useState(best);
   const [absolute, setAbsolute] = useState(false);
-  const worst = Math.min(...sites.map(site => site.ratio));
   const fixed = absolute || best.ratio - worst < 0.001;
   const low = fixed ? 0 : worst;
   const high = fixed ? 1 : best.ratio;
   const latitude = sites.filter(site => site.lat === point.lat);
   const latitudeMean = latitude.reduce((sum, site) => sum + site.ratio, 0) / latitude.length;
-  const drift = Math.max(...sites.map(site => site.drift));
   const columns = 360 / spacing;
   return <>
     <div className="atlas-plot">
       <div className="atlas-y">{["90°N","60°N","30°N","0°","30°S","60°S","90°S"].map((s,i) => <span key={s} style={{top: ((i*30+spacing/2)/(180+spacing))*100+"%"}}>{s}</span>)}</div>
+      {spacing <= 5 ? <FineGrid {...{ sites, spacing, low, high, best, point, setPoint }} /> :
       <div className="atlas-grid" style={{ gridTemplateColumns: "repeat(" + columns + ",1fr)", gridAutoRows: "1fr" }}>
         {sites.map((site,i) => {
           const color = Math.max(0, Math.min(1, (site.ratio - low) / (high - low))) * (palette.length - 1);
@@ -35,7 +89,7 @@ function Surface({ sites, spacing, place }: { sites: Site[]; spacing: number; pl
             {site === best ? "★" : ""}
           </button>;
         })}
-      </div>
+      </div>}
       <div className="atlas-x">{[-180,-90,0,90].map(deg => <span key={deg} style={{left: ((deg+180+spacing/2)/360)*100+"%"}}>{degree(deg,"EW")}</span>)}</div>
     </div>
     <div className="atlas-key">
@@ -57,13 +111,39 @@ type Settings = Omit<AtlasRequest, "config">;
 type MapRun = Settings & { id: string; name: string; basis: string; result: AtlasMessage };
 const mapsKey = storageKey("dsp-rail-sim-maps-v1");
 
+// Fine grids can exceed localStorage as JSON. Coordinates follow grid order,
+// so only the two measurement arrays need to be persisted.
+function saveMap(run: MapRun) {
+  if (run.spacing > 5 || !("sites" in run.result)) return run;
+  const values = new Float64Array(run.result.sites.length * 2);
+  run.result.sites.forEach(({ ratio, drift }, i) => {
+    values[2*i] = ratio;
+    values[2*i+1] = drift;
+  });
+  const bytes = new Uint8Array(values.buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192)
+    binary += String.fromCharCode(...bytes.subarray(i, i+8192));
+  return { ...run, result: { packed: btoa(binary) } };
+}
+
 function loadMaps(): MapRun[] {
   try {
     const saved = JSON.parse(localStorage.getItem(mapsKey) ?? "[]");
-    return saved.filter((run: MapRun) => "sites" in run.result && Array.isArray(run.result.sites) && run.result.sites.length)
-      .map(({ precise, ...run }: MapRun & { precise?: boolean }) => ({
-        ...run, frequency: run.frequency ?? (precise ? 60 : 4),
-      }));
+    const runs: MapRun[] = [];
+    for (const { precise, ...run } of saved) {
+      if (run.result?.packed) {
+        const sites = gridSites(run.spacing);
+        const binary = atob(run.result.packed);
+        if (binary.length !== sites.length * 16) continue;
+        const values = new Float64Array(Uint8Array.from(binary, c => c.charCodeAt(0)).buffer);
+        sites.forEach((s, i) => { s.ratio = values[2*i]; s.drift = values[2*i+1]; });
+        run.result = { sites };
+      }
+      if (Array.isArray(run.result?.sites) && run.result.sites.length)
+        runs.push({ ...run, frequency: run.frequency ?? (precise ? 60 : 4) });
+    }
+    return runs;
   } catch { return []; }
 }
 
@@ -102,7 +182,7 @@ export function AtlasRuns({ open, setOpen, showCalc }: {
 
   useEffect(() => {
     if (active) return;
-    try { localStorage.setItem(mapsKey, JSON.stringify(runs.filter(r => "sites" in r.result))); }
+    try { localStorage.setItem(mapsKey, JSON.stringify(runs.filter(r => "sites" in r.result).map(saveMap))); }
     catch { useAppStore.getState().setError("Could not save surface maps. Delete older maps to free space."); }
   }, [runs, active]);
 
@@ -177,7 +257,7 @@ function Atlas({ onClose, run, busy, start, detach, cancel }: {
           {config.clouds.map(c => <option key={c.id} value={c.slot}>{c.slot} · {c.name}</option>)}
         </select></label>
         <label>Grid<select value={spacing} onChange={e => setSpacing(+e.target.value)}>
-          {[30,15,10].map(n => <option key={n} value={n}>{n}°</option>)}
+          {gridSteps.map(n => <option key={n} value={n}>{n}°</option>)}
         </select></label>
         <label>Window<select value={years} onChange={e => setYears(+e.target.value)}>
           {[1,2,4].map(n => <option key={n} value={n}>{n} × year</option>)}
@@ -188,6 +268,7 @@ function Atlas({ onClose, run, busy, start, detach, cancel }: {
           {config.epochTick !== undefined && <option value={60}>60 Hz · CALC</option>}
         </select></label>
       </fieldset>
+      {spacing <= 5 && <p>{(2 + (180 / spacing - 1) * (360 / spacing)).toLocaleString()} sites · Fine grids can take several minutes. Try 1 Hz for a quick preview.</p>}
       <p>{frequency === 60 ? "60 Hz · Matches CALC" : frequency + " Hz · Approximate search"} · From t = 0 · {(duration / 60).toFixed(1)} min · {config.epochTick === undefined ? "legacy coordinates" : "DSP globe coordinates"}</p>
       <p>{body.parentId ? "Parent’s stellar year" : "Planet’s stellar year"} · {rotations.toFixed(2)} rotations · {offset.toFixed(1)}° spin offset. Other bodies may still be out of phase.</p>
       {result && "sites" in result && <Surface sites={result.sites} spacing={spacing} place={place}/>}

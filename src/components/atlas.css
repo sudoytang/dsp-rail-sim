@@ -25,3 +25,8 @@
 .atlas progress { flex: 1; accent-color: #43d1bb; }
 @media(max-width:650px) { .atlas fieldset { grid-template-columns: 1fr 1fr; } .atlas-stats {font-size: 10px;} }
 .atlas .atlas-precise { display:flex; align-items:center; grid-column:1/-1; }
+
+.map-run { display: flex; align-items: center; padding-right: 8px; margin-bottom: 8px; }
+.map-run .calc-run-toggle { min-width: 0; }
+.map-run .run-heading small { font-size: 10px; line-height: 1.5; }
+.map-run .button { font-size: 10px; padding: 5px; }

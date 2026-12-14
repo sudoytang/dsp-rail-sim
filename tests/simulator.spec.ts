@@ -32,7 +32,7 @@ test("renders WebGL and calculates multiple EM-Rail Ejectors in a worker", async
   await expect(page.locator(".calc-run")).toHaveCount(1);
   await expect(page.locator(".calc-run.status-completed")).toBeVisible({ timeout: 45_000 });
   await expect(page.locator(".run-summary")).toContainText("%");
-  await page.locator(".status-completed .calc-run-toggle").click();
+  await page.locator(".calc-run-toggle").click();
   await expect(page.getByText("AGGREGATE MACHINE AVAILABILITY")).toBeVisible();
   await expect(page.locator(".ratio-card strong")).toContainText("%");
   await expect(page.locator(".individual-result")).toHaveCount(2);
@@ -47,7 +47,7 @@ test("renders WebGL and calculates multiple EM-Rail Ejectors in a worker", async
   await page.reload();
   await expect(page.getByRole("tab", { name: "CALC", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".calc-run.status-completed")).toBeVisible();
-  await page.locator(".status-completed .calc-run-toggle").click();
+  await page.locator(".calc-run-toggle").click();
   await expect(page.locator(".activity-chart")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -229,10 +229,11 @@ test("places a sampled site and compares stored runs after a reload", async ({pa
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Interval end").fill("60");
   await dialog.getByRole("button", {name:"Apply",exact:true}).click();
-  await expect(page.locator(".status-completed")).toBeVisible();
-  await page.locator(".status-completed .calc-run-toggle").click();
+  await expect(page.locator(".status-completed:not(.map-run)")).toBeVisible();
+  await page.locator(".right-panel").screenshot({ path: "test-results/calculations.png" });
+  await page.locator(".status-completed:not(.map-run) .calc-run-toggle").click();
   await page.getByText("Run again", {exact:true}).click();
-  await expect(page.locator(".status-completed")).toBeVisible();
+  await expect(page.locator(".status-completed:not(.map-run)")).toBeVisible();
   await page.getByText("Compare runs").click();
   await expect(page.getByRole("radio")).toHaveCount(2);
   await page.reload();
@@ -259,14 +260,18 @@ test("opens a satellite as information and keeps its map in CALC", async ({ page
   await dialog.getByLabel("Window").selectOption("1");
   await dialog.getByText("Calculate map").click();
   await dialog.getByLabel("Close dialog").click();
-  await expect(page.locator(".map-run")).toContainText("Completed", { timeout: 30000 });
+  await expect(page.locator(".map-run")).toContainText("COMPLETED", { timeout: 30000 });
+  await expect(page.locator(".map-preview canvas")).toBeVisible();
   await page.reload();
   await page.getByRole("tab", { name: "CALC", exact: true }).click();
-  await page.locator(".map-run .calc-run-toggle").click();
+  await page.locator(".map-preview").click();
   await expect(dialog.getByLabel("Simulation rate")).toHaveValue("1");
   await expect(dialog.locator(".atlas-grid button")).toHaveCount(62);
   await dialog.getByLabel("Close dialog").click();
+  await page.locator(".map-run .calc-run-toggle").click();
+  await expect(page.locator(".map-summary")).toContainText("Best site");
   await page.locator(".map-run").getByText("Delete").click();
+  await page.getByRole("dialog").getByText("Delete", { exact: true }).click();
   await expect(page.locator(".map-run")).toHaveCount(0);
 });
 
@@ -294,7 +299,7 @@ test("selects and restores a 1° map and cancels a detailed scan", async ({ page
   await expect(dialog.locator(".atlas-stats")).toContainText("1°E");
   await page.reload();
   await page.getByRole("tab", { name: "CALC", exact: true }).click();
-  await page.locator(".map-run .calc-run-toggle").click();
+  await page.locator(".map-preview").click();
   await expect(grid).toBeVisible();
   await dialog.getByLabel("Simulation rate").selectOption("60");
   await dialog.getByText("Calculate map").click();

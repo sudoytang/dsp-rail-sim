@@ -5,7 +5,11 @@ import { DistanceField, NumberField } from "./fields";
 import { bindScenario } from "../simulation/bindings";
 import { PencilIcon } from "./icons";
 
-export function Inspector() {
+import { METERS_PER_AU } from "../simulation/constants";
+import { formatDuration } from "../format";
+
+export function Inspector({ openMap }: { openMap: () => void }) {
+  const [editingBody, setEditingBody] = useState(false);
   const config = useAppStore((state) => state.config);
   const selection = useAppStore((state) => state.selection);
   const updateConfig = useAppStore((state) => state.updateConfig);
@@ -26,6 +30,39 @@ export function Inspector() {
   const cloud = selection.type === "cloud" ? config.clouds.find((item) => item.id === selection.id) : null;
   const launcher = selection.type === "launcher" ? config.launchers.find((item) => item.id === selection.id) : null;
 
+  const bodyType = !body ? "" : body.parentId ? "SATELLITE" : body.kind === "rocky" ? "TERRESTRIAL PLANET" : "GIANT PLANET";
+  if (body && !editingBody) {
+    const parent = body.parentId ? config.bodies.find(b => b.id === body.parentId)?.name : config.star.name;
+    const { orbit } = body;
+    return <section className="inspector-section planet-info">
+      <div className="section-title window-title">
+        <div><span className="eyebrow">{bodyType}</span><h2>{body.name}</h2></div>
+        <button className="button secondary small-button" onClick={() => setEditingBody(true)}>Edit</button>
+      </div>
+      <div className="planet-periods">
+        <div>Orbital period<strong>{formatDuration(orbit.periodSeconds)}</strong></div>
+        <div>Rotation period<strong>{formatDuration(body.rotationPeriodSeconds)}</strong></div>
+      </div>
+      <dl>
+        <dt>Parent body</dt><dd>{parent ?? "—"}</dd>
+        <dt>Radius</dt><dd>{bodyRadiusM(body)} m</dd>
+        <dt>Orbit radius</dt><dd>{+(orbit.radiusM / METERS_PER_AU).toFixed(6)} AU</dd>
+        <dt>Inclination</dt><dd>{orbit.inclinationDeg}°</dd>
+        <dt>Axial tilt</dt><dd>{body.axialTiltDeg}°</dd>
+        <dt>Rotation</dt><dd>{body.retrogradeRotation ? "Retrograde" : "Prograde"}</dd>
+        {body.kind === "rocky" ? <>
+          <dt>Ejectors</dt><dd>{config.launchers.filter(l => l.bodyId === body.id).length}</dd>
+        </> : <>
+          <dt>Satellites</dt><dd>{config.bodies.filter(b => b.parentId === body.id).length}</dd>
+        </>}
+      </dl>
+      {body.kind === "rocky" && <>
+        <button className="button atlas-open" disabled={!config.clouds.length} onClick={openMap}>Surface availability map</button>
+        {!config.clouds.length && <p className="field-note">Add a Dyson Swarm orbit to calculate a map.</p>}
+      </>}
+    </section>;
+  }
+
   return (
     <section className="inspector-section">
       {selection.type === "star" && (
@@ -45,7 +82,8 @@ export function Inspector() {
 
       {body && (
         <>
-          <SectionTitle eyebrow={body.parentId ? "SATELLITE" : body.kind === "rocky" ? "TERRESTRIAL PLANET" : "GIANT PLANET"} title={body.name} onRename={(name) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.name = name; })} />
+          <button className="button secondary small-button planet-done" onClick={() => setEditingBody(false)}>Done</button>
+          <SectionTitle eyebrow={bodyType} title={body.name} onRename={(name) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.name = name; })} />
           <div className="field-pair">
             <NumberField label="Fixed radius" value={bodyRadiusM(body)} suffix="m" disabled onChange={() => undefined} />
             <label className="field"><span>Parent body</span><input value={body.parentId ? config.bodies.find((item) => item.id === body.parentId)?.name ?? "—" : config.star.name} disabled /></label>

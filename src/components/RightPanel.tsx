@@ -9,6 +9,7 @@ type PanelTab = "setup" | "calc";
 export function RightPanel() {
   const selection = useAppStore((state) => state.selection);
   const [tab, setTab] = useState<PanelTab>(loadTab);
+  const [atlasOpen, setAtlasOpen] = useState(false);
   const initialSelection = useRef(true);
 
   useEffect(() => {
@@ -29,8 +30,8 @@ export function RightPanel() {
   return (
     <aside className="panel right-panel">
       <div className="panel-tabs" role="tablist"><button role="tab" aria-selected={tab === "setup"} className={tab === "setup" ? "active" : ""} onClick={() => setTab("setup")}>SETUP</button><button role="tab" aria-selected={tab === "calc"} className={tab === "calc" ? "active" : ""} onClick={() => setTab("calc")}>CALC</button></div>
-      <div role="tabpanel" hidden={tab !== "setup"}><Inspector /></div>
-      <div role="tabpanel" hidden={tab !== "calc"}><CalcPanel /></div>
+      <div role="tabpanel" hidden={tab !== "setup"}><Inspector key={selection.type + selection.id} openMap={() => setAtlasOpen(true)} /></div>
+      <div role="tabpanel" hidden={tab !== "calc"}><CalcPanel atlasOpen={atlasOpen} setAtlasOpen={setAtlasOpen} showCalc={() => setTab("calc")} /></div>
     </aside>
   );
 }

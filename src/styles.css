@@ -361,3 +361,14 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .comparison .reference { background:#102d39; color:#8af4db; }
 .atlas-actions { flex-wrap:wrap; }
 .atlas-actions .secondary { margin-right:auto; }
+
+.planet-info .section-title > div { min-width: 0; overflow-wrap: anywhere; }
+.planet-info .section-title { gap: 12px; }
+.planet-done { float: right; margin-left: 8px; }
+.planet-periods { display: grid; grid-template-columns: 1fr 1fr; padding: 14px 0; border-block: 1px solid #26394e; background: linear-gradient(110deg,#112639,#101a26); }
+.planet-periods div { padding-left: 12px; color: var(--muted); font-size: 11px; }
+.planet-periods div + div { border-left: 1px solid #304357; }
+.planet-periods strong { display: block; margin-top: 5px; color: #83e5d3; font-size: 16px; font-weight: 500; }
+.planet-info dl { display: grid; grid-template-columns: auto 1fr; gap: 14px; margin: 22px 2px 14px; font-size: 12px; }
+.planet-info dt { color: var(--muted); }
+.planet-info dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }

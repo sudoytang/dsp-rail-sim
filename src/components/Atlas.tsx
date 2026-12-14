@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { stellarYear, type AtlasMessage, type Site } from "../simulation/atlas";
-import { useAppStore } from "../state/store";
+import { useEffect, useState } from "react";
+import { stellarYear, type AtlasMessage, type AtlasRequest, type Site } from "../simulation/atlas";
+import { storageKey } from "../storage";
+import { physics, useAppStore } from "../state/store";
 import { Modal } from "./Modal";
 import "./atlas.css";
 
@@ -52,35 +53,105 @@ function Surface({ sites, spacing, place }: { sites: Site[]; spacing: number; pl
   </>;
 }
 
-export function Atlas({ onClose }: { onClose: () => void }) {
+type Settings = Omit<AtlasRequest, "config">;
+type MapRun = Settings & { id: string; name: string; basis: string; result: AtlasMessage };
+const mapsKey = storageKey("dsp-rail-sim-maps-v1");
+
+function loadMaps(): MapRun[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(mapsKey) ?? "[]");
+    return saved.filter((run: MapRun) => "sites" in run.result && Array.isArray(run.result.sites) && run.result.sites.length);
+  } catch { return []; }
+}
+
+export function AtlasRuns({ open, setOpen, showCalc }: {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  showCalc: () => void;
+}) {
+  const config = useAppStore(s => s.config);
+  // A scan substitutes its own sampling grid for all installed ejectors.
+  const basis = physics({ ...config, launchers: [] });
+  const [runs, setRuns] = useState<MapRun[]>(loadMaps);
+  const [selected, select] = useState<string | null>(null);
+  const current = runs.find(r => r.id === selected);
+  const active = runs.find(r => "progress" in r.result && r.basis === basis);
+  const remove = (id: string) => setRuns(prev => prev.filter(r => r.id !== id));
+
+  useEffect(() => {
+    setRuns(prev => prev.map(r => "progress" in r.result && r.basis !== basis
+      ? { ...r, result: { error: "System changed. Start a new scan." } } : r));
+  }, [basis]);
+
+  useEffect(() => {
+    if (!active) return;
+    const task = new Worker(new URL("../simulation/atlas.worker.ts", import.meta.url), { type: "module" });
+    let disposed = false;
+    const update = (result: AtlasMessage) => {
+      if (!disposed) setRuns(prev => prev.map(r => r.id === active.id ? { ...r, result } : r));
+    };
+    task.onmessage = ({ data }: MessageEvent<AtlasMessage>) => update(data);
+    task.onerror = e => update({ error: e.message });
+    const { bodyId, slot, years, spacing, precise } = active;
+    task.postMessage({ config, bodyId, slot, years, spacing, precise });
+    return () => { disposed = true; task.terminate(); };
+  }, [active?.id, basis]);
+
+  useEffect(() => {
+    if (active) return;
+    try { localStorage.setItem(mapsKey, JSON.stringify(runs.filter(r => "sites" in r.result))); }
+    catch { useAppStore.getState().setError("Could not save surface maps. Delete older maps to free space."); }
+  }, [runs, active]);
+
+  const start = (settings: Settings) => {
+    const id = crypto.randomUUID();
+    const name = config.bodies.find(b => b.id === settings.bodyId)!.name;
+    setRuns(prev => [{ ...settings, id, name, basis, result: { progress: 0 } }, ...prev]);
+    select(id);
+    showCalc();
+  };
+  return <>
+    {runs.map(run => {
+      const outdated = run.basis !== basis;
+      const status = outdated ? "Outdated" : "progress" in run.result ? percent(run.result.progress)
+        : "error" in run.result ? "Failed" : "Completed";
+      return <article className="calc-run map-run" key={run.id}>
+        <button className="calc-run-toggle" disabled={outdated} onClick={() => { select(run.id); setOpen(true); }}>
+          <span className="run-heading">
+            <strong>{run.name} · Surface availability</strong>
+            <small>{status} · {run.spacing}° · {run.years} × year · {run.slot ? "Orbit " + run.slot : "Auto"} · {run.precise ? 60 : 4} Hz</small>
+          </span>
+          {!outdated && <span className="run-chevron">▸</span>}
+        </button>
+        <button className="button danger-outline" onClick={() => remove(run.id)}>{active === run ? "Cancel" : "Delete"}</button>
+      </article>;
+    })}
+    {open && <Atlas run={current} busy={!!active} start={start}
+      detach={() => select(null)} cancel={() => { if (current) remove(current.id); select(null); }}
+      onClose={() => { setOpen(false); select(null); }} />}
+  </>;
+}
+
+function Atlas({ onClose, run, busy, start, detach, cancel }: {
+  onClose: () => void;
+  run?: MapRun;
+  busy: boolean;
+  start: (settings: Settings) => void;
+  detach: () => void;
+  cancel: () => void;
+}) {
   const config = useAppStore(s => s.config);
   const addLauncher = useAppStore(s => s.addLauncher);
   const selection = useAppStore(s => s.selection);
   const bodies = config.bodies.filter(b => b.kind === "rocky");
   const initial = selection.type === "launcher" ? config.launchers.find(l => l.id === selection.id)?.bodyId : selection.id;
-  const [bodyId, setBody] = useState(bodies.find(b => b.id === initial)?.id ?? bodies[0]?.id);
-  const [precise, setPrecise] = useState(false);
-  const [slot, setSlot] = useState(0);
-  const [spacing, setSpacing] = useState(15);
-  const [years, setYears] = useState(2);
-  const [result, setResult] = useState<AtlasMessage | null>(null);
-  const worker = useRef<Worker | null>(null);
-  useEffect(() => () => worker.current?.terminate(), []);
+  const [bodyId, setBody] = useState(run?.bodyId ?? bodies.find(b => b.id === initial)?.id ?? bodies[0]?.id);
+  const [precise, setPrecise] = useState(run?.precise ?? false);
+  const [slot, setSlot] = useState(run?.slot ?? 0);
+  const [spacing, setSpacing] = useState(run?.spacing ?? 15);
+  const [years, setYears] = useState(run?.years ?? 2);
+  const result = run?.result;
   const running = result && "progress" in result;
-  const stop = () => { worker.current?.terminate(); worker.current = null; };
-  const start = () => {
-    stop();
-    const task = new Worker(new URL("../simulation/atlas.worker.ts", import.meta.url), { type: "module" });
-    worker.current = task;
-    setResult({ progress: 0 });
-    task.onmessage = ({ data }: MessageEvent<AtlasMessage>) => {
-      if (worker.current !== task) return;
-      setResult(data);
-      if (!("progress" in data)) stop();
-    };
-    task.onerror = e => { if (worker.current === task) { stop(); setResult({ error: e.message }); } };
-    task.postMessage({ config, bodyId, spacing, years, slot, precise });
-  };
   const body = bodies.find(b => b.id === bodyId)!;
   const place = ({ lat, lon }: Site) => {
     addLauncher({
@@ -94,7 +165,7 @@ export function Atlas({ onClose }: { onClose: () => void }) {
   const offset = Math.abs(rotations - Math.round(rotations)) * 360;
   return <Modal title="Surface availability" eyebrow="PLANET ATLAS" wide onClose={onClose}>
     <div className="atlas">
-      <fieldset disabled={!!running} onChange={() => setResult(null)}>
+      <fieldset disabled={!!running} onChange={detach}>
         <label>Planet<select value={bodyId} onChange={e => setBody(e.target.value)}>
           {bodies.map(b => <option value={b.id} key={b.id}>{b.name}</option>)}
         </select></label>
@@ -116,8 +187,9 @@ export function Atlas({ onClose }: { onClose: () => void }) {
       {result && "sites" in result && <Surface sites={result.sites} spacing={spacing} place={place}/>}
       {result && "error" in result && <p role="alert">{result.error}</p>}
       <div className="atlas-actions">
+        {running && <button className="button secondary" onClick={onClose}>View in CALC</button>}
         {result && "progress" in result && <><progress aria-label="Map progress" max={1} value={result.progress} />{percent(result.progress)}</>}
-        <button className="button primary" onClick={running ? () => {stop(); setResult(null);} : start}>{running ? "Cancel scan" : "Calculate map"}</button>
+        <button className="button primary" disabled={busy && !running} onClick={running ? cancel : () => start({ bodyId, precise, slot, spacing, years })}>{running ? "Cancel scan" : "Calculate map"}</button>
       </div>
     </div>
   </Modal>;

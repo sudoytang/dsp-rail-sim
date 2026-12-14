@@ -32,7 +32,7 @@ test("renders WebGL and calculates multiple EM-Rail Ejectors in a worker", async
   await expect(page.locator(".calc-run")).toHaveCount(1);
   await expect(page.locator(".calc-run.status-completed")).toBeVisible({ timeout: 45_000 });
   await expect(page.locator(".run-summary")).toContainText("%");
-  await page.locator(".calc-run-toggle").click();
+  await page.locator(".status-completed .calc-run-toggle").click();
   await expect(page.getByText("AGGREGATE MACHINE AVAILABILITY")).toBeVisible();
   await expect(page.locator(".ratio-card strong")).toContainText("%");
   await expect(page.locator(".individual-result")).toHaveCount(2);
@@ -47,7 +47,7 @@ test("renders WebGL and calculates multiple EM-Rail Ejectors in a worker", async
   await page.reload();
   await expect(page.getByRole("tab", { name: "CALC", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".calc-run.status-completed")).toBeVisible();
-  await page.locator(".calc-run-toggle").click();
+  await page.locator(".status-completed .calc-run-toggle").click();
   await expect(page.locator(".activity-chart")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -97,7 +97,7 @@ test("selects an object from anywhere in its row", async ({ page }) => {
   const box = await row.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.click(box!.x + box!.width - 4, box!.y + box!.height / 2);
-  await expect(page.getByLabel("Fixed radius")).toHaveValue("800");
+  await expect(page.locator(".planet-info")).toContainText("800 m");
 });
 
 test("adapts availability scope to the selected object", async ({ page }) => {
@@ -149,7 +149,9 @@ test("edits objects through parameter dialogs and confirms deletion", async ({ p
   await page.getByLabel("Object type").selectOption("giant");
   await page.getByRole("dialog").getByLabel("Name").fill("Test Giant");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(page.getByLabel("Fixed radius")).toHaveValue("800");
+  await expect(page.locator(".planet-info")).toContainText("800 m");
+  await expect(page.locator(".planet-info .atlas-open")).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Orbital period")).toBeVisible();
   await expect(page.getByLabel("Rotation period")).toBeVisible();
   await page.getByRole("button", { name: "Rename Test Giant" }).click();
@@ -160,7 +162,7 @@ test("edits objects through parameter dialogs and confirms deletion", async ({ p
   await expect(page.getByRole("dialog", { name: "Add satellite to Renamed Giant" })).toBeVisible();
   await page.getByRole("dialog").getByLabel("Name").fill("Test Satellite");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(page.getByLabel("Fixed radius")).toHaveValue("200");
+  await expect(page.locator(".planet-info")).toContainText("200 m");
   await expect(page.locator(".moon-row")).toHaveCount(2);
   await page.getByRole("button", { name: "Delete Test Satellite", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Delete object" })).toBeVisible();
@@ -225,7 +227,7 @@ test("places a sampled site and compares stored runs after a reload", async ({pa
   await dialog.getByLabel("Interval end").fill("60");
   await dialog.getByRole("button", {name:"Apply",exact:true}).click();
   await expect(page.locator(".status-completed")).toBeVisible();
-  await page.locator(".calc-run-toggle").click();
+  await page.locator(".status-completed .calc-run-toggle").click();
   await page.getByText("Run again", {exact:true}).click();
   await expect(page.locator(".status-completed")).toBeVisible();
   await page.getByText("Compare runs").click();
@@ -236,4 +238,28 @@ test("places a sampled site and compares stored runs after a reload", async ({pa
   await expect(page.getByRole("radio")).toHaveCount(2);
   await page.getByRole("radio").last().check();
   await expect(page.getByRole("radio").last()).toBeChecked();
+});
+
+test("opens a satellite as information and keeps its map in CALC", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Satellite II-a SATELLITE", exact: true }).click();
+  await expect(page.locator(".inspector-section input")).toHaveCount(0);
+  await page.locator(".planet-info").getByText("Edit").click();
+  await expect(page.getByLabel("Rotation period")).toBeVisible();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.locator(".planet-info .atlas-open").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Planet").locator("option:checked")).toHaveText("Satellite II-a");
+  await dialog.getByLabel("Grid").selectOption("30");
+  await dialog.getByLabel("Window").selectOption("1");
+  await dialog.getByText("Calculate map").click();
+  await dialog.getByLabel("Close dialog").click();
+  await expect(page.locator(".map-run")).toContainText("Completed", { timeout: 30000 });
+  await page.reload();
+  await page.getByRole("tab", { name: "CALC", exact: true }).click();
+  await page.locator(".map-run .calc-run-toggle").click();
+  await expect(dialog.locator(".atlas-grid button")).toHaveCount(62);
+  await dialog.getByLabel("Close dialog").click();
+  await page.locator(".map-run").getByText("Delete").click();
+  await expect(page.locator(".map-run")).toHaveCount(0);
 });

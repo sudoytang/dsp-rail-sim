@@ -7,7 +7,7 @@ import type { WorkerResponse } from "../simulation/workerMessages";
 import { physics, useAppStore } from "../state/store";
 import type { CalcRunState } from "../state/store";
 import { Comparison } from "./Comparison";
-import { Atlas } from "./Atlas";
+import { AtlasRuns } from "./Atlas";
 import { CalcDialog } from "./CalcDialog";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -19,7 +19,11 @@ const STATUS_LABELS: Record<CalcRunState["status"], string> = {
   outdated: "OUTDATED",
 };
 
-export function CalcPanel() {
+export function CalcPanel({ atlasOpen, setAtlasOpen, showCalc }: {
+  atlasOpen: boolean;
+  setAtlasOpen: (open: boolean) => void;
+  showCalc: () => void;
+}) {
   const config = useAppStore((state) => state.config);
   const jobs = useAppStore((state) => state.calcJobs);
   const runs = useAppStore((state) => state.calcRuns);
@@ -32,7 +36,6 @@ export function CalcPanel() {
   const setError = useAppStore((state) => state.setError);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [compare, setCompare] = useState(false);
-  const [atlas, setAtlas] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [pendingDelete, setPendingDelete] = useState<CalcJob | null>(null);
   const [workerTick, setWorkerTick] = useState(0);
@@ -114,12 +117,12 @@ export function CalcPanel() {
   return (
     <section className="calc-section">
       <div className="section-title window-title"><div><span className="eyebrow">BATCH ANALYSIS</span><h2>Calculations</h2></div><button className="button primary small-button" onClick={() => setDialogOpen(true)}>Add calculation</button></div>
-      <button className="button atlas-open" onClick={() => setAtlas(true)}
+      <button className="button atlas-open" onClick={() => setAtlasOpen(true)}
         disabled={!config.clouds.length || !config.bodies.some(b => b.kind === "rocky")}>Surface availability map</button>
       {Object.keys(reports).length > 0 && <button className="button secondary" onClick={() => setCompare(true)}>Compare runs</button>}
       {compare && <Comparison onClose={() => setCompare(false)} />}
-      {atlas && <Atlas onClose={() => setAtlas(false)} />}
-      {jobs.length === 0 ? <div className="empty-calc"><p>No calculation runs yet. Add one to compare Ejectors over a shared time interval.</p><button className="button primary" onClick={() => setDialogOpen(true)}>Create first calculation</button></div> : (
+      <AtlasRuns open={atlasOpen} setOpen={setAtlasOpen} showCalc={showCalc} />
+      {jobs.length === 0 ? <div className="empty-calc"><p>Add a calculation to compare Ejectors over a shared time interval.</p><button className="button primary" onClick={() => setDialogOpen(true)}>Create first calculation</button></div> : (
         <div className="calc-pipeline">
           {[...jobs].reverse().map((job) => {
             const run = runs[job.id] ?? { status: "outdated" as const, progress: 0 };

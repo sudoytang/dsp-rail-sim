@@ -1,3 +1,4 @@
+import { storageKey } from "../storage";
 import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "../state/store";
 import { CalcPanel } from "./CalcPanel";
@@ -20,7 +21,7 @@ export function RightPanel() {
 
   useEffect(() => {
     try {
-      localStorage.setItem("dsp-rail-sim-tab", tab);
+      localStorage.setItem(storageKey("dsp-rail-sim-tab"), tab);
     } catch {
       return;
     }
@@ -36,7 +37,7 @@ export function RightPanel() {
 
 function loadTab(): PanelTab {
   try {
-    return localStorage.getItem("dsp-rail-sim-tab") === "calc" ? "calc" : "setup";
+    return localStorage.getItem(storageKey("dsp-rail-sim-tab")) === "calc" ? "calc" : "setup";
   } catch {
     return "setup";
   }

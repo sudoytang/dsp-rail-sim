@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
   push:
     branches:
       - main
@@ -10,7 +11,16 @@ permissions:
   contents: read
 
 jobs:
+  # A close must also complete a PR workflow so the trusted publisher on
+  # main can remove the preview. Never check out or build a closed PR.
+  cleanup:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Refresh the list of open previews"
+
   test:
+    if: github.event.action != 'closed'
     name: Typecheck and unit tests
     runs-on: ubuntu-latest
     steps:
@@ -28,6 +38,18 @@ jobs:
 
       - name: Typecheck and build
         run: npm run build
+
+      - name: Publish static preview input
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-${{ github.event.number }}-${{ github.event.pull_request.head.sha }}
+          path: dist/
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Check Pages preview assembly
+        run: python3 -m unittest discover -s .github -p 'test_*.py'
 
       - name: Unit tests
         run: npm test

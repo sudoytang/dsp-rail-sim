@@ -2,53 +2,96 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
+# Each publication reconciles the entire site. A newer queued run can safely
+# replace a pending one, but must not interrupt an active Pages deployment.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'workflow_run' && (github.event.workflow_run.event != 'pull_request' || github.event.workflow_run.head_repository.full_name != github.repository) && github.run_id || 'pages' }}
+  cancel-in-progress: false
 
 jobs:
   build:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      previews: ${{ steps.collect.outputs.previews }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - run: npm ci
+      - run: npm run build
+      - name: Collect open PR previews as static files
+        id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/collect_previews.py
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+
+  links:
+    needs: [build, deploy]
+    if: needs.build.outputs.previews != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Link each live preview from its PR checks
+        uses: actions/github-script@v8
+        env:
+          SITE: ${{ needs.deploy.outputs.url }}
+          PREVIEWS: ${{ needs.build.outputs.previews }}
+        with:
+          script: |
+            for (const { number, sha } of JSON.parse(process.env.PREVIEWS)) {
+              const url = process.env.SITE.replace(/\/?$/, '/') + 'pr/' + number + '/';
+              const label = 'Pages preview #' + number;
+              const { data } = await github.rest.repos.getCombinedStatusForRef({
+                ...context.repo, ref: sha, per_page: 100
+              });
+              if (!data.statuses.some(s => s.context === label && s.target_url === url && s.state === 'success')) {
+                await github.rest.repos.createCommitStatus({
+                  ...context.repo, sha, state: 'success', context: label,
+                  target_url: url, description: 'Open the deployed simulator preview'
+                });
+              }
+              core.summary.addLink('Preview #' + number, url).addEOL();
+            }
+            await core.summary.write();

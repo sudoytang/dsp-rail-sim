@@ -4,7 +4,7 @@
 .modal.wide:has(.atlas) { width: min(780px,100%); background: #0b1421; }
 .atlas { color: #a6bccf; font-size: 12px; font-variant-numeric: tabular-nums; }
 .atlas p { line-height: 1.6; margin: 9px 0; }
-.atlas fieldset { display: grid; grid-template-columns: 2fr 2fr 1fr 1.3fr; gap: 10px; border: 0; padding: 0; min-width: 0; }
+.atlas fieldset { display: grid; grid-template-columns: 1.7fr 1.7fr .8fr 1fr 1.35fr; gap: 10px; border: 0; padding: 0; min-width: 0; }
 .atlas label { display:grid; gap: 6px; min-width: 0; }
 .atlas select { background: #121f30; color: #effaff; border: 1px solid #304055; padding: 8px; border-radius: 5px; width: 100%; font-size: 12px; }
 .atlas-plot { position: relative; padding: 0 0 22px 38px; font: 10px monospace; }
@@ -24,7 +24,7 @@
 .atlas-stats strong { color: #effaff; display: block; font-size: 20px; margin-top: 5px; }
 .atlas progress { flex: 1; accent-color: #43d1bb; }
 @media(max-width:650px) { .atlas fieldset { grid-template-columns: 1fr 1fr; } .atlas-stats {font-size: 10px;} }
-.atlas .atlas-precise { display:flex; align-items:center; grid-column:1/-1; }
+
 
 .map-run { display: flex; align-items: center; padding-right: 8px; margin-bottom: 8px; }
 .map-run .calc-run-toggle { min-width: 0; }

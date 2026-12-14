@@ -60,7 +60,10 @@ const mapsKey = storageKey("dsp-rail-sim-maps-v1");
 function loadMaps(): MapRun[] {
   try {
     const saved = JSON.parse(localStorage.getItem(mapsKey) ?? "[]");
-    return saved.filter((run: MapRun) => "sites" in run.result && Array.isArray(run.result.sites) && run.result.sites.length);
+    return saved.filter((run: MapRun) => "sites" in run.result && Array.isArray(run.result.sites) && run.result.sites.length)
+      .map(({ precise, ...run }: MapRun & { precise?: boolean }) => ({
+        ...run, frequency: run.frequency ?? (precise ? 60 : 4),
+      }));
   } catch { return []; }
 }
 
@@ -92,8 +95,8 @@ export function AtlasRuns({ open, setOpen, showCalc }: {
     };
     task.onmessage = ({ data }: MessageEvent<AtlasMessage>) => update(data);
     task.onerror = e => update({ error: e.message });
-    const { bodyId, slot, years, spacing, precise } = active;
-    task.postMessage({ config, bodyId, slot, years, spacing, precise });
+    const { bodyId, slot, years, spacing, frequency } = active;
+    task.postMessage({ config, bodyId, slot, years, spacing, frequency });
     return () => { disposed = true; task.terminate(); };
   }, [active?.id, basis]);
 
@@ -119,7 +122,7 @@ export function AtlasRuns({ open, setOpen, showCalc }: {
         <button className="calc-run-toggle" disabled={outdated} onClick={() => { select(run.id); setOpen(true); }}>
           <span className="run-heading">
             <strong>{run.name} · Surface availability</strong>
-            <small>{status} · {run.spacing}° · {run.years} × year · {run.slot ? "Orbit " + run.slot : "Auto"} · {run.precise ? 60 : 4} Hz</small>
+            <small>{status} · {run.spacing}° · {run.years} × year · {run.slot ? "Orbit " + run.slot : "Auto"} · {run.frequency} Hz</small>
           </span>
           {!outdated && <span className="run-chevron">▸</span>}
         </button>
@@ -146,7 +149,7 @@ function Atlas({ onClose, run, busy, start, detach, cancel }: {
   const bodies = config.bodies.filter(b => b.kind === "rocky");
   const initial = selection.type === "launcher" ? config.launchers.find(l => l.id === selection.id)?.bodyId : selection.id;
   const [bodyId, setBody] = useState(run?.bodyId ?? bodies.find(b => b.id === initial)?.id ?? bodies[0]?.id);
-  const [precise, setPrecise] = useState(run?.precise ?? false);
+  const [frequency, setFrequency] = useState<Settings["frequency"]>(run?.frequency ?? 4);
   const [slot, setSlot] = useState(run?.slot ?? 0);
   const [spacing, setSpacing] = useState(run?.spacing ?? 15);
   const [years, setYears] = useState(run?.years ?? 2);
@@ -179,17 +182,20 @@ function Atlas({ onClose, run, busy, start, detach, cancel }: {
         <label>Window<select value={years} onChange={e => setYears(+e.target.value)}>
           {[1,2,4].map(n => <option key={n} value={n}>{n} × year</option>)}
         </select></label>
-        {config.epochTick !== undefined && <label className="atlas-precise"><input type="checkbox" checked={precise}
-          onChange={e => setPrecise(e.target.checked)}/> Match CALC · 60 Hz, slower</label>}
+        <label>Simulation rate<select value={frequency} onChange={e => setFrequency(+e.target.value as Settings["frequency"])}>
+          <option value={1}>1 Hz · Fast</option>
+          <option value={4}>4 Hz · Preview</option>
+          {config.epochTick !== undefined && <option value={60}>60 Hz · CALC</option>}
+        </select></label>
       </fieldset>
-      <p>{precise ? "Detailed scan · 60 Hz" : "4 Hz preview · approximate search"} · From t = 0 · {(duration / 60).toFixed(1)} min · {config.epochTick === undefined ? "legacy coordinates" : "DSP globe coordinates"}</p>
+      <p>{frequency === 60 ? "60 Hz · Matches CALC" : frequency + " Hz · Approximate search"} · From t = 0 · {(duration / 60).toFixed(1)} min · {config.epochTick === undefined ? "legacy coordinates" : "DSP globe coordinates"}</p>
       <p>{body.parentId ? "Parent’s stellar year" : "Planet’s stellar year"} · {rotations.toFixed(2)} rotations · {offset.toFixed(1)}° spin offset. Other bodies may still be out of phase.</p>
       {result && "sites" in result && <Surface sites={result.sites} spacing={spacing} place={place}/>}
       {result && "error" in result && <p role="alert">{result.error}</p>}
       <div className="atlas-actions">
         {running && <button className="button secondary" onClick={onClose}>View in CALC</button>}
         {result && "progress" in result && <><progress aria-label="Map progress" max={1} value={result.progress} />{percent(result.progress)}</>}
-        <button className="button primary" disabled={busy && !running} onClick={running ? cancel : () => start({ bodyId, precise, slot, spacing, years })}>{running ? "Cancel scan" : "Calculate map"}</button>
+        <button className="button primary" disabled={busy && !running} onClick={running ? cancel : () => start({ bodyId, frequency, slot, spacing, years })}>{running ? "Cancel scan" : "Calculate map"}</button>
       </div>
     </div>
   </Modal>;

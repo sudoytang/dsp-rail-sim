@@ -1,5 +1,4 @@
 import { LaunchSimulation } from "./launchSimulation";
-import { SEARCH_TICK_SECONDS } from "./constants";
 import type { SimulationConfig } from "./types";
 
 export interface AtlasRequest {
@@ -8,7 +7,7 @@ export interface AtlasRequest {
   slot: number;
   spacing: number;
   years: number;
-  precise?: boolean;
+  frequency: 1 | 4 | 60;
 }
 
 export interface Site {
@@ -47,8 +46,11 @@ export function* scanAtlas(request: AtlasRequest): Generator<number, Site[]> {
     latitudeDeg: lat, longitudeDeg: lon, targetOrbitSlot: slot, autoOrbit: slot === 0,
   }));
   const duration = years * period;
-  // Preview keeps the historical 4 Hz search model. Detailed scans follow CALC exactly.
-  const options = { checkpoints: false, tickSeconds: request.precise ? undefined : SEARCH_TICK_SECONDS };
+  // Only the default DSP tick path uses CALC's detailed machine state.
+  const { frequency } = request;
+  if (![1, 4, 60].includes(frequency) || (frequency === 60 && config.epochTick === undefined))
+    throw new Error("Unsupported surface scan frequency.");
+  const options = { checkpoints: false, tickSeconds: frequency === 60 ? undefined : 1 / frequency };
   const simulation = new LaunchSimulation({ ...config, launchers }, 0, undefined, options);
   const interval = simulation.tickSeconds;
   const steps = Math.ceil(duration / interval);

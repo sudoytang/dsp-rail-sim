@@ -194,6 +194,8 @@ test("calculates, inspects and invalidates a surface map", async ({ page }) => {
   await page.getByRole("tab", { name: "CALC", exact: true }).click();
   await page.getByRole("button", { name: "Surface availability map" }).click();
   const dialog = page.getByRole("dialog", { name: "Surface availability" });
+  await expect(dialog.getByLabel("Simulation rate")).toHaveValue("4");
+  await dialog.getByLabel("Simulation rate").selectOption("1");
   await dialog.getByLabel("Grid").selectOption("30");
   await dialog.getByLabel("Window").selectOption("1");
   await dialog.getByText("Calculate map").click();
@@ -201,6 +203,7 @@ test("calculates, inspects and invalidates a surface map", async ({ page }) => {
   await expect(cells).toHaveCount(62, { timeout: 30000 });
   await cells.first().click();
   await expect(dialog.locator(".atlas-stats")).toContainText("90°N");
+  await dialog.getByLabel("Simulation rate").selectOption("60");
   await dialog.getByLabel("Grid").selectOption("15");
   await expect(cells).toHaveCount(0);
   await dialog.getByText("Calculate map").click();
@@ -250,6 +253,8 @@ test("opens a satellite as information and keeps its map in CALC", async ({ page
   await page.locator(".planet-info .atlas-open").click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Planet").locator("option:checked")).toHaveText("Satellite II-a");
+  await expect(dialog.getByLabel("Simulation rate")).toHaveValue("4");
+  await dialog.getByLabel("Simulation rate").selectOption("1");
   await dialog.getByLabel("Grid").selectOption("30");
   await dialog.getByLabel("Window").selectOption("1");
   await dialog.getByText("Calculate map").click();
@@ -258,6 +263,7 @@ test("opens a satellite as information and keeps its map in CALC", async ({ page
   await page.reload();
   await page.getByRole("tab", { name: "CALC", exact: true }).click();
   await page.locator(".map-run .calc-run-toggle").click();
+  await expect(dialog.getByLabel("Simulation rate")).toHaveValue("1");
   await expect(dialog.locator(".atlas-grid button")).toHaveCount(62);
   await dialog.getByLabel("Close dialog").click();
   await page.locator(".map-run").getByText("Delete").click();

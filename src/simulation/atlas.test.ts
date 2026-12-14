@@ -20,7 +20,7 @@ it.each([0,1])("matches CALC for orbit policy %i over fractional years", slot =>
   config.bodies[0].orbit.periodSeconds = 3.43;
   config.epochTick = 61;
   const bodyId = "planet-1";
-  const sites = finish(scanAtlas({config,bodyId,slot,years:2,spacing:30,precise:true}));
+  const sites = finish(scanAtlas({config,bodyId,slot,years:2,spacing:30,frequency:60}));
   expect(sites).toHaveLength(62);
   for (const site of sites) {
     const launcher = { ...config.launchers[0], latitudeDeg:site.lat, longitudeDeg:site.lon,
@@ -29,5 +29,17 @@ it.each([0,1])("matches CALC for orbit policy %i over fractional years", slot =>
       {id:"job",name:"job",startSeconds,endSeconds,entries:[{launcherId:launcher.id}]})).aggregateRatio;
     expect(site.ratio).toBeCloseTo(ratio(0,6.86),9);
     expect(site.drift).toBeCloseTo(Math.abs(ratio(0,3.43)-ratio(3.43,6.86)),9);
+  }
+});
+
+it.each([1, 4] as const)("runs a preview at %i Hz", frequency => {
+  const config = createDefaultConfig();
+  config.epochTick = 60;
+  config.bodies[0].orbit.periodSeconds = 20;
+  const sites = finish(scanAtlas({ config, bodyId: "planet-1", slot: 1, years: 1, spacing: 30, frequency }));
+  expect(sites.some(site => site.ratio > 0)).toBe(true);
+  for (const site of sites) {
+    const ticks = site.ratio * 20 * frequency;
+    expect(ticks).toBeCloseTo(Math.round(ticks), 9);
   }
 });

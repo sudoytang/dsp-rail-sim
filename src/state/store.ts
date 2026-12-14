@@ -1,3 +1,4 @@
+import { storageKey } from "../storage";
 import { create } from "zustand";
 import { retainRun } from "../simulation/reports";
 import { createDspConfig } from "../simulation/config";
@@ -181,7 +182,7 @@ function sanitizeCalcJobs(jobs: CalcJob[], config: SimulationConfig): CalcJob[] 
 
 function loadInitialConfig(): SimulationConfig {
   try {
-    const stored = localStorage.getItem("dsp-rail-sim-config");
+    const stored = localStorage.getItem(storageKey("dsp-rail-sim-config"));
     return stored ? parseConfig(stored) : createDspConfig();
   } catch {
     return createDspConfig();
@@ -190,7 +191,7 @@ function loadInitialConfig(): SimulationConfig {
 
 function loadCalcJobs(): CalcJob[] {
   try {
-    const stored = localStorage.getItem("dsp-rail-sim-calc-jobs");
+    const stored = localStorage.getItem(storageKey("dsp-rail-sim-calc-jobs"));
     const jobs = stored ? JSON.parse(stored) as CalcJob[] : [];
     return Array.isArray(jobs) ? jobs : [];
   } catch {
@@ -200,7 +201,7 @@ function loadCalcJobs(): CalcJob[] {
 
 function loadCalcReports(jobs: CalcJob[]): Record<string, CalcReport> {
   try {
-    const stored = localStorage.getItem("dsp-rail-sim-calc-reports");
+    const stored = localStorage.getItem(storageKey("dsp-rail-sim-calc-reports"));
     const reports = stored ? JSON.parse(stored) as Record<string, CalcReport> : {};
     const jobIds = new Set(jobs.map((job) => job.id));
     return Object.fromEntries(Object.entries(reports).filter(([jobId, report]) => jobIds.has(jobId) && report && Array.isArray(report.launchers)));

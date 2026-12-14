@@ -1,3 +1,4 @@
+import { storageKey } from "./storage";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { ConfirmDialog } from "./components/ConfirmDialog";
@@ -24,7 +25,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem("dsp-rail-sim-sidebar-width", String(sidebarWidth));
+      localStorage.setItem(storageKey("dsp-rail-sim-sidebar-width"), String(sidebarWidth));
     } catch {
       return;
     }
@@ -51,7 +52,7 @@ export default function App() {
   useEffect(() => {
     const timeout = window.setTimeout(() => {
       try {
-        localStorage.setItem("dsp-rail-sim-config", JSON.stringify(config));
+        localStorage.setItem(storageKey("dsp-rail-sim-config"), JSON.stringify(config));
       } catch {
         return;
       }
@@ -61,7 +62,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem("dsp-rail-sim-calc-jobs", JSON.stringify(calcJobs));
+      localStorage.setItem(storageKey("dsp-rail-sim-calc-jobs"), JSON.stringify(calcJobs));
     } catch {
       return;
     }
@@ -69,7 +70,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem("dsp-rail-sim-calc-reports", JSON.stringify(calcReports));
+      localStorage.setItem(storageKey("dsp-rail-sim-calc-reports"), JSON.stringify(calcReports));
     } catch {
       setError("Report history could not be saved. Export your inputs before closing this tab.");
     }
@@ -113,6 +114,6 @@ export default function App() {
 }
 
 function loadSidebarWidth(): number {
-  const saved = Number(localStorage.getItem("dsp-rail-sim-sidebar-width"));
+  const saved = Number(localStorage.getItem(storageKey("dsp-rail-sim-sidebar-width")));
   return Number.isFinite(saved) && saved >= 190 && saved <= 460 ? saved : 240;
 }

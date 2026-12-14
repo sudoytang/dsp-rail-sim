@@ -5,7 +5,7 @@ import { Hierarchy } from "./components/Hierarchy";
 import { SystemScene } from "./components/SystemScene";
 import { TimeControls } from "./components/TimeControls";
 import { RightPanel } from "./components/RightPanel";
-import { createDefaultConfig } from "./simulation/config";
+import { createDspConfig } from "./simulation/config";
 import { downloadConfig, parseConfig } from "./simulation/io";
 import { useAppStore } from "./state/store";
 
@@ -71,9 +71,9 @@ export default function App() {
     try {
       localStorage.setItem("dsp-rail-sim-calc-reports", JSON.stringify(calcReports));
     } catch {
-      return;
+      setError("Report history could not be saved. Export your inputs before closing this tab.");
     }
-  }, [calcReports]);
+  }, [calcReports, setError]);
 
   const importFile = async (file: File | undefined) => {
     if (!file) return;
@@ -107,7 +107,7 @@ export default function App() {
         <section className="center-panel"><SystemScene /><TimeControls /></section>
         <RightPanel />
       </main>
-      {resetOpen && <ConfirmDialog title="Reset star system" eyebrow="SYSTEM" message="Reset the current star system to its default configuration?" detail="Saved calculations will be kept but marked outdated." confirmLabel="Reset" onCancel={() => setResetOpen(false)} onConfirm={() => { replaceConfig(createDefaultConfig()); setResetOpen(false); }} />}
+      {resetOpen && <ConfirmDialog title="Reset star system" eyebrow="SYSTEM" message="Reset the current star system to its default configuration?" detail="Saved calculations will be kept but marked outdated." confirmLabel="Reset" onCancel={() => setResetOpen(false)} onConfirm={() => { replaceConfig(createDspConfig()); setResetOpen(false); }} />}
     </div>
   );
 }

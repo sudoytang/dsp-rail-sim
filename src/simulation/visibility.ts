@@ -11,7 +11,7 @@ import type {
   VisibilityState,
   Vec3,
 } from "./types";
-import { dot, normalize, subtract } from "./vectors";
+import { add, scale, dot, normalize, subtract } from "./vectors";
 
 /**
  * Game occlusion semantics: a body blocks when its center is in front of the
@@ -29,6 +29,12 @@ export function rayBlocksPoint(start: Vec3, aim: Vec3, center: Vec3, radiusM: nu
   return perpendicularSquared < effective * effective;
 }
 
+export function canOcclude(config: SimulationConfig, hostId: string, otherId: string): boolean {
+  if (hostId === otherId) return false;
+  if (config.epochTick === undefined || !/^body-\d+$/.test(hostId) || !/^body-\d+$/.test(otherId)) return true;
+  return Number(otherId.slice(5)) <= Number(hostId.slice(5)) + 2;
+}
+
 export function blockersAtPoint(
   config: SimulationConfig,
   state: SystemState,
@@ -39,7 +45,7 @@ export function blockersAtPoint(
   const blockers: string[] = [];
   const aim = normalize(subtract(target, launcherPosition));
   for (const body of config.bodies) {
-    if (body.id === launcherBodyId) continue;
+    if (!canOcclude(config, launcherBodyId, body.id)) continue;
     const bodyState = state.bodies.get(body.id);
     if (!bodyState) continue;
     if (rayBlocksPoint(launcherPosition, aim, bodyState.center, bodyState.radiusM)) {
@@ -58,8 +64,10 @@ export function orbitCandidate(
   system: SystemState,
   launcher: LauncherParameters,
   cloud: DysonCloudOrbit,
+  outletHeight = 0,
 ): CloudOrbitCandidate {
   const launcherStateValue = launcherState(launcher, system);
+  if (outletHeight) launcherStateValue.position = add(launcherStateValue.position, scale(launcherStateValue.up, outletHeight));
   const insertionPoint = cloudInsertionPoint(cloud, launcherStateValue.position);
   if (!insertionPoint) {
     return { cloudId: cloud.id, slot: cloud.slot, insertionPoint: null, elevationDeg: null, blockedBy: [], available: false };
@@ -87,7 +95,7 @@ export function currentCandidate(
 ): CloudOrbitCandidate | null {
   if (state.currentOrbitSlot === 0) return null;
   const cloud = cloudBySlot(config, state.currentOrbitSlot);
-  return cloud ? orbitCandidate(config, system, launcher, cloud) : null;
+  return cloud ? orbitCandidate(config, system, launcher, cloud, state.outletHeight) : null;
 }
 
 export function visibilityForState(
@@ -117,7 +125,7 @@ export function visibilityForState(
     currentOrbitSlot: state.currentOrbitSlot,
     currentCloudId: candidate?.cloudId ?? null,
     candidate,
-    state,
+    state: { ...state },
   };
 }
 

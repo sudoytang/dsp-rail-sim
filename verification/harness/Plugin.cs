@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace EjectorHarness
 {
-    [BepInPlugin("dev.dspverify.ejectorharness", "Ejector Harness", "0.3.0")]
+    [BepInPlugin("dev.dspverify.ejectorharness", "Ejector Harness", "0.4.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -139,22 +139,44 @@ namespace EjectorHarness
                     Log.LogInfo("[Harness] scenario disabled, idle.");
                     return;
                 }
-                Log.LogInfo($"[Harness] scenario: {(scenario.clouds?.Length ?? -1)} orbits, {(scenario.ejectors?.Length ?? -1)} ejectors");
+                Log.LogInfo($"[Harness] scenario: {scenario.clouds.Length} orbits, {scenario.bindings?.Count ?? 0} planet bindings");
                 try
                 {
                     var targets = scenario.allSolidPlanets
                         ? System.Array.FindAll(planet.star.planets, p => p.type != EPlanetType.Gas)
                         : new[] { planet };
+                    if (scenario.bindings != null)
+                    {
+                        var selected = new System.Collections.Generic.List<PlanetData>();
+                        foreach (var id in scenario.bindings.Keys)
+                        {
+                            var target = System.Array.Find(planet.star.planets, p => p.id == id);
+                            if (target == null || target.type == EPlanetType.Gas)
+                            {
+                                string reason = target == null ? "not in this system" : "gas giant";
+                                Log.LogWarning($"[Harness] skipping planet {id}: {reason}");
+                            }
+                            else selected.Add(target);
+                        }
+                        targets = selected.ToArray();
+                    }
+                    string root = Path.Combine(OutRoot, System.DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+                    if (targets.Length == 0)
+                    {
+                        Directory.CreateDirectory(root);
+                        File.WriteAllText(Path.Combine(root, "status.json"), JsonConvert.SerializeObject(new { status = "NoTargets" }));
+                        if (scenario.quitWhenDone) Application.Quit();
+                        return;
+                    }
                     var swarm = GameMain.data.CreateDysonSphere(planet.star.index).swarm;
                     foreach (var cloud in scenario.clouds)
                         GameApi.SetSwarmOrbit(swarm, cloud.slot, cloud.radiusM, cloud.inclinationDeg, cloud.ascendingNodeDeg);
                     swarm.CalibrateOrbitCursor();
-                    string root = Path.Combine(OutRoot, System.DateTime.Now.ToString("yyyyMMdd-HHmmss"));
                     foreach (var target in targets)
                     {
                         if (target.factory == null) GameMain.data.GetOrCreateFactory(target);
-                        string dir = scenario.allSolidPlanets ? Path.Combine(root, "planet-" + target.id) : root;
-                        var run = new Experiment(scenario, dir);
+                        string dir = scenario.allSolidPlanets || scenario.bindings != null ? Path.Combine(root, "planet-" + target.id) : root;
+                        var run = new Experiment(scenario.ForPlanet(target.id), dir);
                         experiments.Add(target.id, run);
                         run.Setup(target, swarm);
                     }

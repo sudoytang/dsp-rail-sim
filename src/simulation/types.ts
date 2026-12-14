@@ -31,6 +31,8 @@ export interface BodyParameters {
   /** Direction of the axial tilt within the orbital plane, measured from Q toward P. */
   tiltAzimuthDeg?: number;
   rotationPeriodSeconds: number;
+  rotationPhaseDeg?: number;
+  surfaceRadiusM?: number;
   /** DSP "Reverse Rotation" bodies spin opposite to the default direction. */
   retrogradeRotation?: boolean;
 }
@@ -46,6 +48,7 @@ export interface DysonCloudOrbit {
 }
 
 export interface LauncherParameters {
+  gameId?: number;
   id: string;
   name: string;
   bodyId: string;
@@ -57,6 +60,8 @@ export interface LauncherParameters {
 
 export interface SimulationConfig {
   version: 3;
+  /** DSP game tick at simulation time zero. Omitted in legacy fitted scenes. */
+  epochTick?: number;
   star: StarParameters;
   bodies: BodyParameters[];
   clouds: DysonCloudOrbit[];
@@ -100,6 +105,13 @@ export interface CloudOrbitCandidate {
 }
 
 export interface LauncherFiringState {
+  availableSlot?: number;
+  aimY?: number;
+  outletHeight?: number;
+  charge?: number;
+  cooldown?: number;
+  shots?: number;
+  lastShotTick?: number;
   currentOrbitSlot: number;
   searchAnchorSlot: number;
   nextCandidateSlot: number;
@@ -135,6 +147,7 @@ export interface CalcJob {
 }
 
 export interface LauncherCalcReport {
+  shots?: number;
   launcherId: string;
   availableSeconds: number;
   availableRatio: number;
@@ -143,6 +156,10 @@ export interface LauncherCalcReport {
 }
 
 export interface CalcReport {
+  completedAt?: number;
+  history?: CalcReport[];
+  world?: SimulationConfig;
+  engineVersion?: string;
   jobId: string;
   startSeconds: number;
   endSeconds: number;

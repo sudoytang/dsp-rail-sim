@@ -347,3 +347,17 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .time-slider { order: 5; flex-basis: 100%; }
   .scene-help { display: none; }
 }
+.scene-topline .scale-mode { pointer-events:auto; font:inherit; color:#bfdbef; padding:6px 9px; border:1px solid #314561; border-radius:5px; background:#081220ce; cursor:pointer; }
+.modal.wide:has(.comparison) { width: min(910px,100%); }
+.comparison { color: #9dacc0; font-size: 12px; line-height: 1.6; }
+.compare-scroll { overflow-x: auto; }
+.comparison table { width:100%; border-collapse:collapse; color:#d9e7f7; font-variant-numeric:tabular-nums; }
+.comparison th,.comparison td { padding:10px 8px; text-align:right; white-space:nowrap; border-bottom:1px solid #29384b; }
+.comparison th { color:#95a8bf; font-weight:500; }
+.comparison :is(td,th):first-child { text-align:left; }
+.comparison small { color:#91aac0; display:block; padding-left:20px; }
+.comparison label { cursor:pointer; }
+.comparison input { accent-color:#5dddc5; }
+.comparison .reference { background:#102d39; color:#8af4db; }
+.atlas-actions { flex-wrap:wrap; }
+.atlas-actions .secondary { margin-right:auto; }

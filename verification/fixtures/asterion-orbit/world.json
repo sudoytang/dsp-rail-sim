@@ -1,0 +1,286 @@
+{
+  "version": 3,
+  "epochTick": 60,
+  "star": {
+    "id": "star",
+    "kind": "star",
+    "name": "Asterion",
+    "radiusScale": 0.9269921779632568
+  },
+  "bodies": [
+    {
+      "id": "body-101",
+      "name": "Asterion I",
+      "kind": "giant",
+      "surfaceRadiusM": 800.0,
+      "parentId": null,
+      "axialTiltDeg": 15.073091506958008,
+      "rotationPhaseDeg": 349.0862731933594,
+      "rotationPeriodSeconds": 110.15030970464349,
+      "retrogradeRotation": false,
+      "orbit": {
+        "radiusM": 38402.54306793213,
+        "periodSeconds": 5342.532098496249,
+        "initialPhaseDeg": 128.22523498535156,
+        "inclinationDeg": 2.210606813430786,
+        "ascendingNodeDeg": 287.2912292480469
+      }
+    },
+    {
+      "id": "body-102",
+      "name": "Asterion II",
+      "kind": "rocky",
+      "surfaceRadiusM": 200.0,
+      "parentId": "body-101",
+      "axialTiltDeg": -2.2896881103515625,
+      "rotationPhaseDeg": 348.1391906738281,
+      "rotationPeriodSeconds": 375.1224859472457,
+      "retrogradeRotation": false,
+      "orbit": {
+        "radiusM": 2580.1780819892883,
+        "periodSeconds": 989.0842619671798,
+        "initialPhaseDeg": 213.89830017089844,
+        "inclinationDeg": 5.473536968231201,
+        "ascendingNodeDeg": 12.581367492675781
+      }
+    },
+    {
+      "id": "body-103",
+      "name": "Asterion III",
+      "kind": "rocky",
+      "surfaceRadiusM": 200.0,
+      "parentId": null,
+      "axialTiltDeg": -1.9193346500396729,
+      "rotationPhaseDeg": 359.0070495605469,
+      "rotationPeriodSeconds": 561.545736640915,
+      "retrogradeRotation": false,
+      "orbit": {
+        "radiusM": 73041.7013168335,
+        "periodSeconds": 14014.044216163687,
+        "initialPhaseDeg": 338.2123718261719,
+        "inclinationDeg": -3.1154751777648926,
+        "ascendingNodeDeg": 231.0644989013672
+      }
+    },
+    {
+      "id": "body-104",
+      "name": "Asterion IV",
+      "kind": "rocky",
+      "surfaceRadiusM": 200.0,
+      "parentId": null,
+      "axialTiltDeg": -1.8440483808517456,
+      "rotationPhaseDeg": 146.01466369628906,
+      "rotationPeriodSeconds": 1452.7691844990466,
+      "retrogradeRotation": false,
+      "orbit": {
+        "radiusM": 126854.91561889648,
+        "periodSeconds": 32075.107009669522,
+        "initialPhaseDeg": 316.53118896484375,
+        "inclinationDeg": -6.143208980560303,
+        "ascendingNodeDeg": 272.7345886230469
+      }
+    }
+  ],
+  "clouds": [
+    {
+      "id": "cloud-1",
+      "slot": 1,
+      "name": "Swarm 1",
+      "radiusM": 20000.0,
+      "color": "#60a5fa",
+      "inclinationDeg": 45.00000482967316,
+      "ascendingNodeDeg": 90.0
+    },
+    {
+      "id": "cloud-2",
+      "slot": 2,
+      "name": "Swarm 2",
+      "radiusM": 12000.0,
+      "color": "#60a5fa",
+      "inclinationDeg": 30.00000340285065,
+      "ascendingNodeDeg": -180.0
+    }
+  ],
+  "launchers": [
+    {
+      "id": "launcher-102-1",
+      "gameId": 1,
+      "name": "102 / 1",
+      "bodyId": "body-102",
+      "latitudeDeg": 0.0,
+      "longitudeDeg": 90.0,
+      "targetOrbitSlot": 1,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-102-2",
+      "gameId": 2,
+      "name": "102 / 2",
+      "bodyId": "body-102",
+      "latitudeDeg": 30.0,
+      "longitudeDeg": 90.0,
+      "targetOrbitSlot": 1,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-102-3",
+      "gameId": 3,
+      "name": "102 / 3",
+      "bodyId": "body-102",
+      "latitudeDeg": 60.0,
+      "longitudeDeg": 90.0,
+      "targetOrbitSlot": 2,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-102-4",
+      "gameId": 4,
+      "name": "102 / 4",
+      "bodyId": "body-102",
+      "latitudeDeg": 90.0,
+      "longitudeDeg": 0.0,
+      "targetOrbitSlot": 1,
+      "autoOrbit": true
+    },
+    {
+      "id": "launcher-102-5",
+      "gameId": 5,
+      "name": "102 / 5",
+      "bodyId": "body-102",
+      "latitudeDeg": 45.0,
+      "longitudeDeg": 180.0,
+      "targetOrbitSlot": 2,
+      "autoOrbit": true
+    },
+    {
+      "id": "launcher-102-6",
+      "gameId": 6,
+      "name": "102 / 6",
+      "bodyId": "body-102",
+      "latitudeDeg": 45.0,
+      "longitudeDeg": -90.0,
+      "targetOrbitSlot": 0,
+      "autoOrbit": true
+    },
+    {
+      "id": "launcher-103-1",
+      "gameId": 1,
+      "name": "103 / 1",
+      "bodyId": "body-103",
+      "latitudeDeg": 0.0,
+      "longitudeDeg": 90.0,
+      "targetOrbitSlot": 1,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-103-2",
+      "gameId": 2,
+      "name": "103 / 2",
+      "bodyId": "body-103",
+      "latitudeDeg": 30.0,
+      "longitudeDeg": 90.0,
+      "targetOrbitSlot": 1,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-103-3",
+      "gameId": 3,
+      "name": "103 / 3",
+      "bodyId": "body-103",
+      "latitudeDeg": 60.0,
+      "longitudeDeg": 90.0,
+      "targetOrbitSlot": 2,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-103-4",
+      "gameId": 4,
+      "name": "103 / 4",
+      "bodyId": "body-103",
+      "latitudeDeg": 90.0,
+      "longitudeDeg": 0.0,
+      "targetOrbitSlot": 1,
+      "autoOrbit": true
+    },
+    {
+      "id": "launcher-103-5",
+      "gameId": 5,
+      "name": "103 / 5",
+      "bodyId": "body-103",
+      "latitudeDeg": 45.0,
+      "longitudeDeg": 180.0,
+      "targetOrbitSlot": 2,
+      "autoOrbit": true
+    },
+    {
+      "id": "launcher-103-6",
+      "gameId": 6,
+      "name": "103 / 6",
+      "bodyId": "body-103",
+      "latitudeDeg": 45.0,
+      "longitudeDeg": -90.0,
+      "targetOrbitSlot": 0,
+      "autoOrbit": true
+    },
+    {
+      "id": "launcher-104-1",
+      "gameId": 1,
+      "name": "104 / 1",
+      "bodyId": "body-104",
+      "latitudeDeg": 0.0,
+      "longitudeDeg": 90.0,
+      "targetOrbitSlot": 1,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-104-2",
+      "gameId": 2,
+      "name": "104 / 2",
+      "bodyId": "body-104",
+      "latitudeDeg": 30.0,
+      "longitudeDeg": 90.0,
+      "targetOrbitSlot": 1,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-104-3",
+      "gameId": 3,
+      "name": "104 / 3",
+      "bodyId": "body-104",
+      "latitudeDeg": 60.0,
+      "longitudeDeg": 90.0,
+      "targetOrbitSlot": 2,
+      "autoOrbit": false
+    },
+    {
+      "id": "launcher-104-4",
+      "gameId": 4,
+      "name": "104 / 4",
+      "bodyId": "body-104",
+      "latitudeDeg": 90.0,
+      "longitudeDeg": 0.0,
+      "targetOrbitSlot": 1,
+      "autoOrbit": true
+    },
+    {
+      "id": "launcher-104-5",
+      "gameId": 5,
+      "name": "104 / 5",
+      "bodyId": "body-104",
+      "latitudeDeg": 45.0,
+      "longitudeDeg": 180.0,
+      "targetOrbitSlot": 2,
+      "autoOrbit": true
+    },
+    {
+      "id": "launcher-104-6",
+      "gameId": 6,
+      "name": "104 / 6",
+      "bodyId": "body-104",
+      "latitudeDeg": 45.0,
+      "longitudeDeg": -90.0,
+      "targetOrbitSlot": 0,
+      "autoOrbit": true
+    }
+  ]
+}

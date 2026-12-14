@@ -10,7 +10,7 @@ changes can be checked against real behaviour instead of assumptions.
 | --- | --- |
 | `harness/` | BepInEx plugin (C#) that runs experiments inside the game: places ejectors, creates orbits, forces power/sails, records per-tick state and fired sails |
 | `scripts/` | Calibration and comparison tooling (`make_config.py`, `compare.ts`, `solve.py`, ...) |
-| `fixtures/` | Small excerpts of real runs used by `regression.test.ts` |
+| `fixtures/` | One directory per recording used by `regression.test.ts` |
 | `reports/model-review.md` | Model-vs-code review and the latest comparison results |
 | `regression.test.ts` | Vitest gate: the simulator must keep matching the fixture telemetry |
 
@@ -87,13 +87,13 @@ availability, and mean elevation deviation.
 
 ## Regression gate
 
-The Vitest suite replays four real game recordings independently. Each must
+The short-window regression suite replays each observed planet independently. Each must
 match at least 99.5% of availability samples. For each ejector with a valid
 game aim, the mean absolute elevation error on comparable samples must be
 at most 0.5 degrees. Ejectors without a target still count for availability.
 
-- `hour` is a two-minute excerpt from the original Asterion run.
-- `angel-planet-{101,103,104}` cover all solid bodies in the AngelStern birth
+- `asterion-excerpt` is a two-minute excerpt from the original Asterion run.
+- `angelstern-short/planet-{101,103,104}` cover all solid bodies in the AngelStern birth
   system (seed 12345678, 64 stars, generator 20200403). Harness 0.3.0 ran the
   six example ejectors on each body for 120 game seconds, sampling every six
   ticks. Each CSV retains only the five fields used by the tests.
@@ -103,7 +103,7 @@ with `-AllSolidPlanets -GalaxySeed 12345678 -DurationSeconds 120`. For each
 planet directory in the returned result, run (substitute its ID and path):
 
 ```powershell
-python verification/scripts/extract_fixture.py <planet-directory> angel-planet-101
+python verification/scripts/extract_fixture.py <planet-directory> verification/fixtures/<case>/planet-101
 ```
 
 The extractor uses the full timeline to calibrate rotation before reducing
@@ -111,3 +111,119 @@ the CSV. Keep the original game files, saves and logs outside Git.
 
 Current results and the remaining known approximations are documented in
 `reports/model-review.md` and `docs/launch-behavior-model.md`.
+
+## Direct DSP initial conditions
+
+Run `python verification/scripts/native_config.py RESULT_DIRECTORY world.json` from the
+repository root, then import world.json. Pass the folder containing planet-*/params.json
+or one single-planet result. No timeline, fitted spin, or measured center is consumed.
+The native fixture combines 18 launchers. Observed centers live in a separate test file.
+
+Scenes with epochTick use raw DSP orbit longitude, signed inclination and obliquity,
+orbit phase, rotation phase and east-positive globe coordinates. Simulation t=0
+corresponds to epochTick/60 seconds in the game. The renderer uses the fixed proper
+rotation (-Z,-X,Y). Moon orbit frames inherit the primary orbit frame. Cloud normals
+are mapped from their exported planes. New systems use this mode. Old configs without
+epochTick keep their fitted reference frame, including their old longitudes.
+
+## Reusable placements (Harness 0.4)
+
+Pass `-Scenario verification/harness/groups.example.json` to the launcher. Grouped
+scenarios replace global ejectors and cannot use -AllSolidPlanets. The launcher
+checks group references before starting the game. A planet can bind multiple
+groups in list order. Missing and gaseous planets are logged and skipped.
+A run with no eligible planets emits status.json with NoTargets.
+
+For the browser, import a native world exported by native_config.py, select
+the star, then choose Apply Harness groups. The current world supplies the epoch
+and planets. Only the orbits and placements are replaced after confirmation.
+The stable key is planet ID, group ID and zero-based group index. Runtime ejector
+numbers are local to each factory.
+
+## Native shot replays
+
+Run `python verification/scripts/extract_shots.py RESULT_DIRECTORY NEW_FIXTURE_DIRECTORY`.
+Only the initial world, recording metadata and observed event keys are retained.
+The angelstern-groups fixture is the 60 s groups.example.json run (132 shots).
+The comae-short fixture is the 120 s all-solid run for seed 31415926 (239 shots).
+Both use the full-power Harness setup. Together with the 372-shot AngelStern
+run, native.test.ts compares 743 events, the end state after rewinding and
+the machine totals from CALC. More seeds are needed before generalizing.
+
+## Full stellar years
+
+The fixture root contains one directory per game recording. Short cases are
+`asterion-excerpt`, `angelstern-short` (including its fitted per-planet views),
+`angelstern-groups` and `comae-short`. Each long run starts from a fresh sandbox
+with the same six placements on each of the three solid bodies. The requested
+interval rounds up the longest orbit around the star to whole seconds. A moon
+uses its primary's year. This does not imply the whole system repeats.
+
+| Case | Seed | Requested seconds | Recorded ticks | Availability samples | Shots |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| comae-orbit | 31415926 | 5840 | 350405 | 1051200 | 15052 |
+| angelstern-orbit | 12345678 | 20795 | 1247706 | 3743118 | 54599 |
+| asterion-orbit | 17662898 | 32076 | 1924567 | 5773698 | 79594 |
+
+All 149245 shots matched by planet, machine, absolute tick and orbit in the
+initial replay. Two of 10568016 availability observations differed (one on
+AngelStern IV and one on Asterion II). These are measurements for the six
+configured placements per planet, not bounds for other scenarios.
+
+CI checks every machine separately. Shot counts and event keys must match
+exactly. Sampled availability and runtime slot agreement must each reach
+99.5%, and total available time must be within 0.5 percentage points.
+At least 99.5% of valid aim observations must have comparable angles on
+the same orbit, with mean absolute error at most 0.5 degrees.
+
+Each long case has these portable files:
+
+- `world.json` contains only initial conditions for the simulator.
+- `meta.json` records seed, epoch, actual duration, sample counts and per-machine
+  availability totals measured every game tick.
+- `timeline.csv.gz` records the first sample and every change of active orbit
+  or availability at the original 6-tick resolution. Each machine holds its
+  previous values until its next event. Aim is stored at transitions and every
+  600 ticks, with -2 for no aim. The extractor rejects incomplete timelines.
+- `shots.csv.gz` contains all observed shot keys (planet, machine, absolute tick, orbit).
+
+CI uses Node's built-in gzip support. Run `npm test -- verification/fullOrbit.test.ts`
+or select a case with `-t comae-orbit`. Set `DSP_REPLAY_STATS=1` for diagnostics.
+
+To collect another case from the repo root using PowerShell 7 and Python 3.10+:
+
+```powershell
+$case = Get-Content verification/harness/scenario.example.json -Raw | ConvertFrom-Json
+$case.speed = 60
+New-Item verification/data -ItemType Directory -Force | Out-Null
+$case | ConvertTo-Json -Depth 32 | Set-Content verification/data/orbit-scenario.json
+$result = ./verification/run-experiment.ps1 -Scenario verification/data/orbit-scenario.json `
+  -AllSolidPlanets -GalaxySeed 31415926 -DurationSeconds 5840 -TimeoutSeconds 10800
+python verification/scripts/extract_orbit.py $result verification/data/new-comae-orbit
+```
+
+The speed is a target. The actual number of ticks may exceed the requested
+duration by a fraction of a frame. The extractor uses the recorded values and
+refuses to overwrite an existing case. Check the new data before committing it.
+
+## Surface atlas checks
+
+Run `node verification/scripts/benchmark-atlas.mjs` from the repository root.
+This compares the 4 Hz preview with 60 Hz CALC on 62 independent positions
+(30° grid, one stellar year, automatic orbit, no preferred slot, factory ID 1).
+The difference measures preview error relative to this model, not ground truth.
+Mean is per grid point, not weighted by surface area. Local Node 22 example:
+
+| Body | Preview ms | Detailed ms | Mean abs. diff (pp) | Max abs. diff (pp) |
+| --- | ---: | ---: | ---: | ---: |
+| AngelStern I | 106 | 1187 | 0.221 | 0.400 |
+| AngelStern III | 340 | 4940 | 0.063 | 0.104 |
+| AngelStern IV | 1293 | 19658 | 0.045 | 0.083 |
+| ι Comae Berenices I | 83 | 1191 | 0.204 | 0.366 |
+| ι Comae Berenices III | 347 | 4902 | 0.125 | 0.236 |
+| ι Comae Berenices IV | 349 | 5064 | 0.132 | 0.219 |
+
+Timings depend on hardware. Longer years, finer grids and multiple revolutions
+can take minutes. The two-half comparison describes variation across the
+observation window. An exact recurring configuration would also require
+commensurate rotation, satellite and occluder periods and matching machine state.

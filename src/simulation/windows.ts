@@ -1,7 +1,6 @@
-import { SEARCH_TICK_SECONDS } from "./constants";
-import { LaunchSimulation, nextTick } from "./launchSimulation";
-import type { CalcJob, CalcReport, LaunchWindow, SimulationConfig, SystemState } from "./types";
-import { currentCandidate } from "./visibility";
+import { LaunchSimulation } from "./launchSimulation";
+import type { CalcJob, CalcReport, LaunchWindow, SimulationConfig } from "./types";
+import { gameTick } from "./constants";
 
 interface Accumulator {
   previous: boolean;
@@ -16,6 +15,8 @@ interface TickStatus {
 }
 
 export function validateCalcJob(config: SimulationConfig, job: CalcJob): void {
+  gameTick(job.startSeconds);
+  gameTick(job.endSeconds);
   if (!(job.endSeconds > job.startSeconds)) throw new Error("The scan end time must be after the start time.");
   if (job.entries.length === 0) throw new Error("Select at least one Ejector.");
   if (new Set(job.entries.map((entry) => entry.launcherId)).size !== job.entries.length) {
@@ -30,11 +31,21 @@ export function validateCalcJob(config: SimulationConfig, job: CalcJob): void {
 export function* scanCalcJob(config: SimulationConfig, job: CalcJob): Generator<number, CalcReport, void> {
   validateCalcJob(config, job);
   const duration = job.endSeconds - job.startSeconds;
-  const simulation = new LaunchSimulation(config, job.startSeconds, job.entries.map((entry) => entry.launcherId));
-  simulation.advanceTo(job.startSeconds);
+  const simulation = new LaunchSimulation(config, 0, job.entries.map((entry) => entry.launcherId), { checkpoints: false });
+  // Intervals are slices of one continuous history. Yield during warm-up for cancellation.
+  for (let t = 0; t < job.startSeconds; t += 30) {
+    simulation.advanceTo(t);
+    yield t / job.endSeconds;
+  }
   let time = job.startSeconds;
-  let system = simulation.systemAt(time);
-  let statuses = job.entries.map((entry) => statusFor(config, system, simulation, entry.launcherId));
+  const sample = (at: number): TickStatus[] => {
+    simulation.advanceTo(at);
+    return job.entries.map(({ launcherId }) => {
+      const orbitSlot = simulation.availableSlot(launcherId);
+      return { available: orbitSlot !== 0, orbitSlot };
+    });
+  };
+  let statuses = sample(time);
   const accumulators = statuses.map((status) => accumulator(status.available, time));
   let coverage = accumulator(statuses.some((status) => status.available), time);
   const orbitUsage = statuses.map((status) => {
@@ -42,9 +53,11 @@ export function* scanCalcJob(config: SimulationConfig, job: CalcJob): Generator<
     if (status.available && status.orbitSlot !== 0) usage[status.orbitSlot] = 0;
     return usage;
   });
-  let tick = nextTick(job.startSeconds);
-  if (tick <= job.startSeconds + 1e-9) tick += SEARCH_TICK_SECONDS;
-  yield 0;
+  const baseline = job.entries.map(e => simulation.stateFor(e.launcherId).shots ?? 0);
+  const interval = simulation.tickSeconds;
+  let index = Math.floor(job.startSeconds / interval + 1e-9) + 1;
+  let tick = index * interval;
+  yield time / job.endSeconds;
 
   while (tick <= job.endSeconds + 1e-9) {
     const tickTime = Math.min(tick, job.endSeconds);
@@ -54,17 +67,15 @@ export function* scanCalcJob(config: SimulationConfig, job: CalcJob): Generator<
       }
     });
     time = tickTime;
-    simulation.advanceTo(time);
-    system = simulation.systemAt(time);
-    statuses = job.entries.map((entry) => statusFor(config, system, simulation, entry.launcherId));
+    statuses = sample(time);
     statuses.forEach((status, index) => {
       if (status.available !== accumulators[index].previous) transition(accumulators[index], time, status.available);
     });
     const covered = statuses.some((status) => status.available);
     if (covered !== coverage.previous) transition(coverage, time, covered);
-    yield (time - job.startSeconds) / duration;
+    yield time / job.endSeconds;
     if (time >= job.endSeconds) break;
-    tick += SEARCH_TICK_SECONDS;
+    tick = ++index * interval;
   }
 
   if (job.endSeconds > time) {
@@ -78,6 +89,8 @@ export function* scanCalcJob(config: SimulationConfig, job: CalcJob): Generator<
   finish(coverage, job.endSeconds);
   const availableMachineSeconds = accumulators.reduce((sum, state) => sum + state.availableSeconds, 0);
   return {
+    world: structuredClone(config),
+    engineVersion: "dsp-1",
     jobId: job.id,
     startSeconds: job.startSeconds,
     endSeconds: job.endSeconds,
@@ -87,28 +100,13 @@ export function* scanCalcJob(config: SimulationConfig, job: CalcJob): Generator<
     coverageWindows: coverage.windows,
     launchers: job.entries.map((entry, index) => ({
       launcherId: entry.launcherId,
+      shots: simulation.detailed ? (simulation.stateFor(entry.launcherId).shots ?? 0) - baseline[index] : undefined,
       availableSeconds: accumulators[index].availableSeconds,
       availableRatio: accumulators[index].availableSeconds / duration,
       windows: accumulators[index].windows,
       orbitUsageSeconds: orbitUsage[index],
     })),
-    tickSeconds: SEARCH_TICK_SECONDS,
-  };
-}
-
-function statusFor(
-  config: SimulationConfig,
-  system: SystemState,
-  simulation: LaunchSimulation,
-  launcherId: string,
-): TickStatus {
-  const launcher = config.launchers.find((item) => item.id === launcherId);
-  if (!launcher) throw new Error(`Missing Ejector: ${launcherId}`);
-  const state = simulation.stateFor(launcherId);
-  const candidate = currentCandidate(config, system, launcher, state);
-  return {
-    available: Boolean(candidate?.available),
-    orbitSlot: candidate?.available ? candidate.slot : 0,
+    tickSeconds: interval,
   };
 }
 

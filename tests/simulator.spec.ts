@@ -4,6 +4,9 @@ import { readFile } from "node:fs/promises";
 test("renders WebGL and calculates multiple EM-Rail Ejectors in a worker", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && /WebGLProgram|Shader Error/.test(message.text())) errors.push(message.text());
+  });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "EM-Rail Ejector Simulator" })).toBeVisible();
   await expect(page.locator("canvas")).toBeVisible();
@@ -182,4 +185,55 @@ test("exports AU distances and imports the configuration", async ({ page }) => {
   await page.locator('input[type="file"]').setInputFiles({ name: "system.json", mimeType: "application/json", buffer: Buffer.from(source) });
   await page.getByRole("button", { name: "Alpha STAR" }).click();
   await expect(page.getByLabel("Radius coefficient")).toHaveValue("1");
+});
+
+test("calculates, inspects and invalidates a surface map", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("tab", { name: "CALC", exact: true }).click();
+  await page.getByRole("button", { name: "Surface availability map" }).click();
+  const dialog = page.getByRole("dialog", { name: "Surface availability" });
+  await dialog.getByLabel("Grid").selectOption("30");
+  await dialog.getByLabel("Window").selectOption("1");
+  await dialog.getByText("Calculate map").click();
+  const cells = dialog.locator(".atlas-grid button");
+  await expect(cells).toHaveCount(62, { timeout: 30000 });
+  await cells.first().click();
+  await expect(dialog.locator(".atlas-stats")).toContainText("90°N");
+  await dialog.getByLabel("Grid").selectOption("15");
+  await expect(cells).toHaveCount(0);
+  await dialog.getByText("Calculate map").click();
+  await dialog.getByText("Cancel scan").click();
+  await expect(dialog.getByText("Calculate map")).toBeVisible();
+});
+
+test("places a sampled site and compares stored runs after a reload", async ({page}) => {
+  await page.goto("/");
+  const calc = page.getByRole("tab", {name:"CALC", exact:true});
+  await calc.click();
+  await page.locator(".atlas-open").click();
+  const atlas = page.getByRole("dialog");
+  await atlas.getByLabel("Grid").selectOption("30");
+  await atlas.getByLabel("Window").selectOption("1");
+  await atlas.getByLabel("Swarm orbit").selectOption("1");
+  await atlas.getByText("Calculate map").click();
+  await atlas.locator(".atlas-grid button").first().click();
+  await atlas.getByText("Place ejector at selected site").click();
+  await expect(page.getByLabel("Latitude")).toHaveValue("90");
+  await calc.click();
+  await page.getByRole("button", {name:"Add calculation", exact:true}).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Interval end").fill("60");
+  await dialog.getByRole("button", {name:"Apply",exact:true}).click();
+  await expect(page.locator(".status-completed")).toBeVisible();
+  await page.locator(".calc-run-toggle").click();
+  await page.getByText("Run again", {exact:true}).click();
+  await expect(page.locator(".status-completed")).toBeVisible();
+  await page.getByText("Compare runs").click();
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await page.reload();
+  await calc.click();
+  await page.getByText("Compare runs").click();
+  await expect(page.getByRole("radio")).toHaveCount(2);
+  await page.getByRole("radio").last().check();
+  await expect(page.getByRole("radio").last()).toBeChecked();
 });

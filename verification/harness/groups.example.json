@@ -1,0 +1,88 @@
+{
+  "enabled": true,
+  "galaxySeed": 12345678,
+  "starCount": 64,
+  "allSolidPlanets": false,
+  "speed": 10,
+  "durationSeconds": 60,
+  "logEveryTicks": 6,
+  "quitWhenDone": true,
+  "clouds": [
+    {
+      "slot": 1,
+      "radiusM": 20000,
+      "inclinationDeg": 45,
+      "ascendingNodeDeg": 0
+    },
+    {
+      "slot": 2,
+      "radiusM": 12000,
+      "inclinationDeg": -30,
+      "ascendingNodeDeg": 90
+    }
+  ],
+  "ejectorGroups": {
+    "fixed": {
+      "ejectors": [
+        {
+          "latitudeDeg": 0,
+          "longitudeDeg": 90,
+          "targetOrbitSlot": 1,
+          "autoOrbit": false
+        },
+        {
+          "latitudeDeg": 30,
+          "longitudeDeg": 90,
+          "targetOrbitSlot": 1,
+          "autoOrbit": false
+        },
+        {
+          "latitudeDeg": 60,
+          "longitudeDeg": 90,
+          "targetOrbitSlot": 2,
+          "autoOrbit": false
+        }
+      ]
+    },
+    "auto": {
+      "ejectors": [
+        {
+          "latitudeDeg": 90,
+          "longitudeDeg": 0,
+          "targetOrbitSlot": 1,
+          "autoOrbit": true
+        },
+        {
+          "latitudeDeg": 45,
+          "longitudeDeg": 180,
+          "targetOrbitSlot": 2,
+          "autoOrbit": true
+        },
+        {
+          "latitudeDeg": 45,
+          "longitudeDeg": -90,
+          "targetOrbitSlot": 0,
+          "autoOrbit": true
+        }
+      ]
+    }
+  },
+  "bindings": {
+    "101": [
+      "fixed",
+      "auto"
+    ],
+    "102": [
+      "auto"
+    ],
+    "103": [
+      "fixed"
+    ],
+    "104": [
+      "auto"
+    ],
+    "199": [
+      "fixed"
+    ]
+  }
+}

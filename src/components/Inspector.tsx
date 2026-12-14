@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { bodyRadiusM, rockyBodies, starRadiusM } from "../simulation/config";
 import { useAppStore } from "../state/store";
 import { DistanceField, NumberField } from "./fields";
+import { bindScenario } from "../simulation/bindings";
 import { PencilIcon } from "./icons";
 
 export function Inspector() {
@@ -9,6 +10,18 @@ export function Inspector() {
   const selection = useAppStore((state) => state.selection);
   const updateConfig = useAppStore((state) => state.updateConfig);
   const deleteSelected = useAppStore((state) => state.deleteSelected);
+  const [bindingNote, setBindingNote] = useState("");
+  const applyGroups = async (file?: File) => {
+    if (!file) return;
+    try {
+      const { config: next, warnings } = bindScenario(config, JSON.parse(await file.text()));
+      if (!next.launchers.length) return setBindingNote(["No targets", ...warnings].join(" · "));
+      if (useAppStore.getState().config !== config) throw new Error("World changed. Retry import.");
+      if (!window.confirm(["Replace current orbits and launchers with " + next.launchers.length + " placements?", ...warnings].join("\n"))) return;
+      useAppStore.getState().replaceConfig(next);
+      setBindingNote(warnings.join(" · "));
+    } catch (error) { setBindingNote(String(error)); }
+  };
   const body = selection.type === "body" ? config.bodies.find((item) => item.id === selection.id) : null;
   const cloud = selection.type === "cloud" ? config.clouds.find((item) => item.id === selection.id) : null;
   const launcher = selection.type === "launcher" ? config.launchers.find((item) => item.id === selection.id) : null;
@@ -19,6 +32,13 @@ export function Inspector() {
         <>
           <SectionTitle eyebrow="STAR" title={config.star.name} onRename={(name) => updateConfig((draft) => { draft.star.name = name; })} />
           <NumberField label="Radius coefficient" value={config.star.radiusScale} min={0.01} step={0.1} onChange={(value) => updateConfig((draft) => { draft.star.radiusScale = value; })} />
+          {config.epochTick !== undefined && <NumberField label="DSP epoch tick" value={config.epochTick} min={0} step={1}
+            onChange={v => updateConfig(d => { d.epochTick = Math.max(0, Math.round(v)); })} />}
+          {config.epochTick !== undefined && config.bodies.some(b => /^body-\d+$/.test(b.id)) &&
+            <label className="field">Apply Harness groups<input type="file" accept=".json" onChange={event => {
+              void applyGroups(event.target.files?.[0]); event.target.value = "";
+            }} /></label>}
+          {bindingNote && <p role="status" className="field-note">{bindingNote}</p>}
           <NumberField label="Actual radius" value={starRadiusM(config)} suffix="m" disabled onChange={() => undefined} />
         </>
       )}
@@ -43,9 +63,12 @@ export function Inspector() {
             <NumberField label="Axial tilt" value={body.axialTiltDeg} suffix="°" step={0.1} onChange={(value) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.axialTiltDeg = value; })} />
             <NumberField label="Rotation period" value={body.rotationPeriodSeconds} suffix="s" min={0.001} step={10} onChange={(value) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.rotationPeriodSeconds = value; })} />
           </div>
-          <NumberField label="Tilt azimuth" value={body.tiltAzimuthDeg ?? 0} suffix="°" step={0.1} onChange={(value) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.tiltAzimuthDeg = value; })} />
+          {config.epochTick !== undefined ?
+            <NumberField label="Initial rotation phase" value={body.rotationPhaseDeg ?? 0} suffix="°" step={0.1}
+              onChange={value => updateConfig(d => { d.bodies.find(b => b.id === body.id)!.rotationPhaseDeg = value; })} /> :
+          <NumberField label="Tilt azimuth" value={body.tiltAzimuthDeg ?? 0} suffix="°" step={0.1} onChange={(value) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.tiltAzimuthDeg = value; })} />}
           <label className="toggle-row"><input type="checkbox" checked={body.retrogradeRotation ?? false} onChange={(event) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.retrogradeRotation = event.target.checked; })} /><span>Reverse rotation</span></label>
-          <p className="field-note">Tilt is measured from the body's orbital normal. Initial rotation phase is 0°.</p>
+          <p className="field-note">{config.epochTick !== undefined ? "DSP globe coordinates · east and north positive. Moon orbits use their parent’s orbital frame." : "Legacy calibrated frame · initial spin phase 0°."}</p>
           <button className="button danger" onClick={deleteSelected}>Delete {body.parentId ? "satellite" : "body"}</button>
         </>
       )}

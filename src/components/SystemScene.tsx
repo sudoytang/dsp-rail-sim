@@ -1,10 +1,12 @@
-import { useEffect, useRef } from "react";
+import { skyDome, photosphere, corona, planetMaterial } from "../rendering/stellar";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
-import { launcherState, orbitDirection, orbitalBasis, systemState } from "../simulation/astronomy";
+import { bodyOrbitBasis } from "../simulation/dspPose";
+import { launcherState, orbitalBasis, systemState } from "../simulation/astronomy";
 import { LaunchSimulation } from "../simulation/launchSimulation";
 import type { BodyParameters, SimulationConfig, SystemState, VisibilityState } from "../simulation/types";
 import { displayBodyRadius, displayCloudPoint, displayMoonOrbitRadius, displayOrbitRadius, displayStarRadius, toThree } from "../rendering/sceneScale";
@@ -15,6 +17,7 @@ import type { Selection } from "../state/store";
 const VISIBILITY_REFRESH_MS = 50;
 
 interface WorldObjects {
+  physical: boolean;
   root: THREE.Group;
   bodyMeshes: Map<string, THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>>;
   moonOrbits: Map<string, Line2>;
@@ -28,10 +31,11 @@ interface WorldObjects {
 }
 
 export function SystemScene() {
+  const [physical, setPhysical] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const worldRef = useRef<WorldObjects | null>(null);
-  const fleetRef = useRef<{ simulation: LaunchSimulation; config: SimulationConfig; lastTime: number } | null>(null);
+  const fleetRef = useRef<{ simulation: LaunchSimulation; config: SimulationConfig } | null>(null);
   const timeRef = useRef(useAppStore.getState().currentTimeSeconds);
   const config = useAppStore((state) => state.config);
   const selection = useAppStore((state) => state.selection);
@@ -44,7 +48,7 @@ export function SystemScene() {
     sceneRef.current = scene;
     const camera = new THREE.PerspectiveCamera(48, 1, 0.05, 2_000);
     camera.up.set(0, 0, 1);
-    camera.position.set(16, -25, 20);
+    camera.position.set(17, -31, 19);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -62,14 +66,7 @@ export function SystemScene() {
     const light = new THREE.PointLight("#fff0d1", 850, 0, 1.6);
     scene.add(light);
     scene.add(createStarfield());
-    const grid = new THREE.PolarGridHelper(45, 16, 8, 96, "#1b293c", "#142033");
-    grid.rotation.x = Math.PI / 2;
-    grid.renderOrder = -100;
-    const gridMaterial = grid.material as THREE.LineBasicMaterial;
-    gridMaterial.depthWrite = false;
-    gridMaterial.transparent = true;
-    gridMaterial.opacity = 0.8;
-    scene.add(grid);
+    scene.add(skyDome());
 
     const resize = () => {
       const width = container.clientWidth;
@@ -101,14 +98,14 @@ export function SystemScene() {
     renderer.domElement.addEventListener("pointerup", onPointerUp);
 
     let frame = 0;
-    let previousFrame = performance.now();
+    let previousFrame: number | undefined;
     let lastPublish = 0;
     let lastVisibility = 0;
     let lastVisibilityTime = 0;
     let visibilityConfig: SimulationConfig | null = null;
     let latestVisibilities: Record<string, VisibilityState> = {};
     const animate = (now: number) => {
-      const delta = Math.min((now - previousFrame) / 1000, 0.2);
+      const delta = previousFrame === undefined ? 0 : Math.max(0, Math.min((now - previousFrame) / 1000, 0.2));
       previousFrame = now;
       const state = useAppStore.getState();
       if (state.playing) {
@@ -132,14 +129,14 @@ export function SystemScene() {
         if (visibilityNeedsRefresh && now - lastVisibility > VISIBILITY_REFRESH_MS) {
           try {
             let fleet = fleetRef.current;
-            if (!fleet || fleet.config !== currentConfig || timeRef.current < fleet.lastTime) {
-              fleet = { simulation: new LaunchSimulation(currentConfig, 0), config: currentConfig, lastTime: 0 };
+            if (!fleet || fleet.config !== currentConfig) {
+              fleet = { simulation: new LaunchSimulation(currentConfig, 0), config: currentConfig };
               fleetRef.current = fleet;
             }
             latestVisibilities = fleet.simulation.visibilitySnapshot(timeRef.current);
-            fleet.lastTime = timeRef.current;
             state.setVisibilities(latestVisibilities);
-          } catch {
+          } catch (error) {
+            state.setError(String(error));
             state.setPlaying(false);
           }
           lastVisibility = now;
@@ -159,6 +156,7 @@ export function SystemScene() {
       controls.dispose();
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      disposeObject(scene);
       renderer.dispose();
       renderer.domElement.remove();
       sceneRef.current = null;
@@ -174,11 +172,11 @@ export function SystemScene() {
     }
     const width = containerRef.current?.clientWidth || 1;
     const height = containerRef.current?.clientHeight || 1;
-    worldRef.current = buildWorld(config, width, height);
-    fleetRef.current = null;
+    worldRef.current = buildWorld(config, width, height, physical);
+    if (fleetRef.current?.config !== config) fleetRef.current = null;
     scene.add(worldRef.current.root);
     timeRef.current = useAppStore.getState().currentTimeSeconds;
-  }, [config]);
+  }, [config, physical]);
 
   useEffect(() => {
     const world = worldRef.current;
@@ -186,20 +184,21 @@ export function SystemScene() {
     for (const [id, mesh] of world.bodyMeshes) {
       const active = selection.type === "body" && selection.id === id;
       mesh.material.emissive.set(active ? "#2563eb" : "#000000");
-      mesh.material.emissiveIntensity = active ? 0.65 : 0;
+      mesh.material.emissiveIntensity = active ? 0.18 : 0;
     }
-  }, [selection, config]);
+  }, [selection, config, physical]);
 
   return (
     <div className="scene-wrap">
       <div className="scene" ref={containerRef} />
-      <div className="scene-topline"><span className="live-pill"><i /> LIVE ORBITAL VIEW</span><span>Display scale · compressed</span></div>
+      <div className="scene-topline"><span className="live-pill"><i /> LIVE ORBITAL VIEW</span><button className="scale-mode" aria-pressed={physical} onClick={() => setPhysical(v => !v)}
+          title="Switch between schematic and true distances. Markers are illustrative.">{physical ? "True scale" : "Compressed"} ⇄</button></div>
       <div className="scene-help">Drag to orbit · Scroll to zoom · Click an object to inspect</div>
     </div>
   );
 }
 
-function buildWorld(config: SimulationConfig, width: number, height: number): WorldObjects {
+function buildWorld(config: SimulationConfig, width: number, height: number, physical: boolean): WorldObjects {
   const root = new THREE.Group();
   const bodyMeshes = new Map<string, THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>>();
   const moonOrbits = new Map<string, Line2>();
@@ -210,30 +209,22 @@ function buildWorld(config: SimulationConfig, width: number, height: number): Wo
   const pickables: THREE.Object3D[] = [];
 
   const star = new THREE.Mesh(
-    new THREE.SphereGeometry(displayStarRadius(config), 48, 32),
-    new THREE.MeshBasicMaterial({ color: "#ffd58a" }),
+    new THREE.SphereGeometry(displayStarRadius(config, physical), 48, 32),
+    photosphere(),
   );
   star.userData.selection = { type: "star", id: "star" };
   root.add(star);
   pickables.push(star);
-  const glow = new THREE.Mesh(
-    new THREE.SphereGeometry(displayStarRadius(config) * 1.16, 32, 24),
-    new THREE.MeshBasicMaterial({ color: "#fb923c", transparent: true, opacity: 0.12, side: THREE.BackSide }),
-  );
-  root.add(glow);
+  root.add(corona(displayStarRadius(config, physical)));
 
   for (const body of config.bodies) {
-    const basis = orbitalBasis(body.orbit.inclinationDeg, body.orbit.ascendingNodeDeg);
-    const radius = body.parentId ? displayMoonOrbitRadius(body.orbit.radiusM) : displayOrbitRadius(body.orbit.radiusM);
-    const orbit = createOrbitLine(radius, basis.p, basis.q, body.parentId ? "#3b4d63" : "#35465d", 0.85, resolution, lineMaterials, body.parentId ? 1.4 : 1.5);
+    const basis = config.epochTick === undefined ? orbitalBasis(body.orbit.inclinationDeg, body.orbit.ascendingNodeDeg) : bodyOrbitBasis(body, config);
+    const radius = body.parentId ? displayMoonOrbitRadius(body.orbit.radiusM, physical) : displayOrbitRadius(body.orbit.radiusM, physical);
+    const orbit = createOrbitLine(radius, basis.p, basis.q, body.parentId ? "#3b4d63" : "#35465d", 0.85, resolution, lineMaterials, body.parentId ? 1 : 1.15);
     root.add(orbit);
     if (body.parentId) moonOrbits.set(body.id, orbit);
-    const material = new THREE.MeshStandardMaterial({
-      color: body.kind === "rocky" ? "#6f9fba" : "#c79a72",
-      roughness: body.kind === "rocky" ? 0.85 : 0.65,
-      metalness: 0.05,
-    });
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(displayBodyRadius(body), 32, 24), material);
+    const material = planetMaterial(body.kind === "giant");
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(displayBodyRadius(body, physical), 32, 24), material);
     mesh.userData.selection = { type: "body", id: body.id };
     root.add(mesh);
     bodyMeshes.set(body.id, mesh);
@@ -247,8 +238,8 @@ function buildWorld(config: SimulationConfig, width: number, height: number): Wo
   for (const cloud of config.clouds) {
     const basis = orbitalBasis(cloud.inclinationDeg, cloud.ascendingNodeDeg);
     const geometry = new LineGeometry();
-    geometry.setPositions(orbitPositions(displayOrbitRadius(cloud.radiusM), basis.p, basis.q, 360));
-    const material = new LineMaterial({ color: cloud.color, linewidth: 2, transparent: true, opacity: 0.9, resolution });
+    geometry.setPositions(orbitPositions(displayOrbitRadius(cloud.radiusM, physical), basis.p, basis.q, 360));
+    const material = new LineMaterial({ color: cloud.color, linewidth: 1.55, transparent: true, opacity: 0.9, resolution });
     const line = new Line2(geometry, material);
     line.frustumCulled = false;
     root.add(line);
@@ -291,13 +282,13 @@ function buildWorld(config: SimulationConfig, width: number, height: number): Wo
     root.add(sails);
     launchers.set(item.id, { mesh, upLine, aimLine, sails });
   }
-  return { root, bodyMeshes, moonOrbits, axes, cloudLines, lineMaterials, launchers, pickables, lastColorVisibility: null, lastColorLauncherId: null };
+  return { physical, root, bodyMeshes, moonOrbits, axes, cloudLines, lineMaterials, launchers, pickables, lastColorVisibility: null, lastColorLauncherId: null };
 }
 
 function updateWorld(world: WorldObjects, config: SimulationConfig, system: SystemState, timeSeconds: number, visibilities: Record<string, VisibilityState> | null): void {
-  for (const body of config.bodies.filter((item) => item.parentId === null)) updateBody(world, system, body, timeSeconds);
+  for (const body of config.bodies.filter((item) => item.parentId === null)) updateBody(world, system, body);
   for (const body of config.bodies.filter((item) => item.parentId !== null)) {
-    updateBody(world, system, body, timeSeconds);
+    updateBody(world, system, body);
     const parentMesh = world.bodyMeshes.get(body.parentId!);
     const orbit = world.moonOrbits.get(body.id);
     if (parentMesh && orbit) orbit.position.copy(parentMesh.position);
@@ -310,20 +301,23 @@ function updateWorld(world: WorldObjects, config: SimulationConfig, system: Syst
     if (!visual || !body || !bodyMesh) continue;
     const state = launcherState(launcher, system);
     const up = toThree(state.up);
-    visual.mesh.position.copy(bodyMesh.position).addScaledVector(up, displayBodyRadius(body) + 0.08);
+    const height = visibilities?.[launcher.id]?.state.outletHeight ?? 0;
+    visual.mesh.scale.setScalar(world.physical ? 0.06 : 1);
+    visual.mesh.position.copy(bodyMesh.position).addScaledVector(up,
+      displayBodyRadius(body, world.physical) + (world.physical ? height / 4000 : 0.08));
     visual.upLine.position.copy(visual.mesh.position);
-    setLinePoints(visual.upLine, new THREE.Vector3(), up.clone().multiplyScalar(1.25));
+    setLinePoints(visual.upLine, new THREE.Vector3(), up.clone().multiplyScalar(world.physical ? .12 : 1.25));
     const visibility = visibilities?.[launcher.id];
     const cloud = config.clouds.find((item) => item.id === visibility?.currentCloudId);
     const insertion = visibility?.candidate?.available ? visibility.candidate.insertionPoint : null;
     if (cloud && insertion) {
       const start = visual.mesh.position;
-      const end = displayCloudPoint(insertion, cloud.radiusM);
+      const end = displayCloudPoint(insertion, cloud.radiusM, world.physical);
       setLinePoints(visual.aimLine, start, end);
       visual.aimLine.visible = true;
       visual.sails.visible = true;
       const position = visual.sails.geometry.getAttribute("position") as THREE.BufferAttribute;
-      const phase = (performance.now() * 0.00045 + hashPhase(launcher.id)) % 1;
+      const phase = (timeSeconds * 0.45 + hashPhase(launcher.id)) % 1;
       for (let index = 0; index < 6; index += 1) {
         const amount = (phase + index / 6) % 1;
         position.setXYZ(index, start.x + (end.x - start.x) * amount, start.y + (end.y - start.y) * amount, start.z + (end.z - start.z) * amount);
@@ -345,26 +339,29 @@ function updateWorld(world: WorldObjects, config: SimulationConfig, system: Syst
       if (!item) continue;
       const base = new THREE.Color(item.color);
       const firing = selectedVisibility?.currentOrbitSlot === item.slot && selectedVisibility.available;
-      const color = firing ? new THREE.Color("#34d399") : base.clone().multiplyScalar(0.45);
+      const color = firing ? new THREE.Color("#34d399") : base.clone().multiplyScalar(0.63);
       line.material.color.copy(color);
-      line.material.opacity = firing ? 1 : 0.8;
+      line.material.opacity = firing ? 1 : 0.74;
     }
   }
 }
 
-function updateBody(world: WorldObjects, system: SystemState, body: BodyParameters, timeSeconds: number): void {
+function updateBody(world: WorldObjects, system: SystemState, body: BodyParameters): void {
   const mesh = world.bodyMeshes.get(body.id);
   const state = system.bodies.get(body.id);
   if (!mesh || !state) return;
-  const direction = toThree(orbitDirection(body.orbit, timeSeconds));
+  const physical = world.physical;
+  const direction = toThree(state.center);
+  if (body.parentId) direction.sub(toThree(system.bodies.get(body.parentId)!.center));
+  direction.normalize();
   const parent = body.parentId ? world.bodyMeshes.get(body.parentId) : null;
-  const radius = body.parentId ? displayMoonOrbitRadius(body.orbit.radiusM) : displayOrbitRadius(body.orbit.radiusM);
+  const radius = body.parentId ? displayMoonOrbitRadius(body.orbit.radiusM, physical) : displayOrbitRadius(body.orbit.radiusM, physical);
   mesh.position.copy(direction.multiplyScalar(radius));
   if (parent) mesh.position.add(parent.position);
   const axis = world.axes.get(body.id);
   if (axis) {
     axis.position.copy(mesh.position);
-    const directionAxis = toThree(state.axis).multiplyScalar(displayBodyRadius(body) * 1.8);
+    const directionAxis = toThree(state.axis).multiplyScalar(displayBodyRadius(body, world.physical) * 1.8);
     setLinePoints(axis, directionAxis.clone().multiplyScalar(-1), directionAxis);
   }
 }
@@ -428,30 +425,35 @@ function createSailTexture(): THREE.CanvasTexture {
 }
 
 function createStarfield(): THREE.Points {
-  const positions = new Float32Array(1_200 * 3);
+  const positions = new Float32Array(18_000 * 3);
+  const colors = new Float32Array(positions.length);
   let seed = 42;
   const random = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  for (let index = 0; index < 1_200; index += 1) {
-    const radius = 180 + random() * 300;
+  for (let index = 0; index < 18_000; index += 1) {
+    const radius = 320 + random() * 450;
     const theta = random() * Math.PI * 2;
     const phi = Math.acos(2 * random() - 1);
+    const intensity = .025 + Math.pow(random(), 6) * 1.4;
+    const tint = random();
+    colors.set([intensity*(.55+tint*.55), intensity*.88, intensity*(1.6-tint)], index*3);
     positions[index * 3] = radius * Math.sin(phi) * Math.cos(theta);
     positions[index * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
     positions[index * 3 + 2] = radius * Math.cos(phi);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  return new THREE.Points(geometry, new THREE.PointsMaterial({ color: "#94a3b8", size: 0.35, sizeAttenuation: true }));
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return new THREE.Points(geometry, new THREE.PointsMaterial({ vertexColors: true, size: 1.65, sizeAttenuation: true }));
 }
 
 function disposeObject(root: THREE.Object3D): void {
   const textures = new Set<THREE.Texture>();
   root.traverse((object) => {
-    if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
-      object.geometry.dispose();
+    if (object instanceof THREE.Sprite || object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
+      if (!(object instanceof THREE.Sprite)) object.geometry.dispose();
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of materials) {
         if ("map" in material && material.map instanceof THREE.Texture) textures.add(material.map);

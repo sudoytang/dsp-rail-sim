@@ -27,6 +27,9 @@ export function parseConfig(source: string): SimulationConfig {
   if (parsed.version !== 1 && !Array.isArray(parsed.launchers)) {
     throw new Error("The configuration is missing its launcher list.");
   }
+  if (parsed.distanceUnit !== undefined && !["AU", "ly", "m"].includes(String(parsed.distanceUnit))) {
+    throw new Error("Unknown distance unit.");
+  }
   const unit = parsed.distanceUnit === "AU" || parsed.distanceUnit === "ly" ? parsed.distanceUnit : "m";
   for (const body of parsed.bodies as Array<{ orbit?: Record<string, unknown> }>) {
     if (!body.orbit) throw new Error("A body is missing its orbit parameters.");

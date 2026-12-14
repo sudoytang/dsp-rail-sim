@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import { downloadConfig } from "../simulation/io";
 import { activitySegments } from "../activity";
 import { formatDuration, formatPercent } from "../format";
 import type { CalcJob, CalcReport } from "../simulation/types";
 import type { WorkerResponse } from "../simulation/workerMessages";
-import { useAppStore } from "../state/store";
+import { physics, useAppStore } from "../state/store";
 import type { CalcRunState } from "../state/store";
+import { Comparison } from "./Comparison";
+import { Atlas } from "./Atlas";
 import { CalcDialog } from "./CalcDialog";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -28,10 +31,13 @@ export function CalcPanel() {
   const setReport = useAppStore((state) => state.setReport);
   const setError = useAppStore((state) => state.setError);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const [atlas, setAtlas] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [pendingDelete, setPendingDelete] = useState<CalcJob | null>(null);
   const [workerTick, setWorkerTick] = useState(0);
   const activeId = useRef<string | null>(null);
+  const basis = physics(config);
   const workerRef = useRef<Worker | null>(null);
 
   useEffect(() => {
@@ -81,7 +87,7 @@ export function CalcPanel() {
     activeId.current = null;
     setCalcRun(id, { status: "outdated", progress: 0 });
     setWorkerTick((tick) => tick + 1);
-  }, [config, setCalcRun]);
+  }, [basis, setCalcRun]);
 
   useEffect(() => () => {
     workerRef.current?.terminate();
@@ -108,6 +114,11 @@ export function CalcPanel() {
   return (
     <section className="calc-section">
       <div className="section-title window-title"><div><span className="eyebrow">BATCH ANALYSIS</span><h2>Calculations</h2></div><button className="button primary small-button" onClick={() => setDialogOpen(true)}>Add calculation</button></div>
+      <button className="button atlas-open" onClick={() => setAtlas(true)}
+        disabled={!config.clouds.length || !config.bodies.some(b => b.kind === "rocky")}>Surface availability map</button>
+      {Object.keys(reports).length > 0 && <button className="button secondary" onClick={() => setCompare(true)}>Compare runs</button>}
+      {compare && <Comparison onClose={() => setCompare(false)} />}
+      {atlas && <Atlas onClose={() => setAtlas(false)} />}
       {jobs.length === 0 ? <div className="empty-calc"><p>No calculation runs yet. Add one to compare Ejectors over a shared time interval.</p><button className="button primary" onClick={() => setDialogOpen(true)}>Create first calculation</button></div> : (
         <div className="calc-pipeline">
           {[...jobs].reverse().map((job) => {
@@ -127,8 +138,9 @@ export function CalcPanel() {
               {(run.status === "running" || run.status === "queued") && <div className="run-progress"><span style={{ width: `${Math.max(run.progress * 100, run.status === "queued" ? 2 : 0)}%` }} /></div>}
               {(run.status === "failed" || run.status === "outdated") && <p className="run-message">{run.status === "failed" ? run.error : "The system or run definition changed. Run again for current results."}</p>}
               {open && <div className="calc-run-detail">
+                {report && run.status !== "completed" && <p className="run-message">Showing the last completed snapshot.</p>}
                 {report ? <CalcResults job={job} report={report} /> : <p className="run-detail-empty">No result is available for this run.</p>}
-                <div className="run-detail-actions"><span>Interval {formatDuration(job.startSeconds)} → {formatDuration(job.endSeconds)} · 0.5 s tick</span><button className="button secondary" onClick={() => runAgain(job.id)} disabled={run.status === "running" || run.status === "queued"}>Run again</button><button className="button danger-outline" onClick={() => setPendingDelete(job)}>Delete</button></div>
+                <div className="run-detail-actions"><span>Interval {formatDuration(job.startSeconds)} → {formatDuration(job.endSeconds)}</span><button className="button secondary" onClick={() => runAgain(job.id)} disabled={!job.entries.length || run.status === "running" || run.status === "queued"}>Run again</button><button className="button danger-outline" onClick={() => setPendingDelete(job)}>Delete</button></div>
               </div>}
             </article>;
           })}
@@ -146,6 +158,7 @@ function CalcResults({ job, report }: { job: CalcJob; report: CalcReport }) {
   const chart = activityChartPaths(segments, report.startSeconds, report.endSeconds);
   return (
     <div className="report calc-report">
+      {report.world && <button className="button secondary" onClick={() => downloadConfig(report.world!, "AU")}>Export run inputs</button>}
       <div className="ratio-card"><span>AGGREGATE MACHINE AVAILABILITY</span><strong>{formatPercent(report.aggregateRatio)}</strong></div>
       <div className="coverage-card"><span>System coverage</span><strong>{formatPercent(report.systemCoverageRatio)}</strong><small>At least one selected Ejector can launch</small></div>
       <div className="activity-chart-heading"><span>Working Ejectors</span><small>0–{report.launchers.length}</small></div>
@@ -157,16 +170,16 @@ function CalcResults({ job, report }: { job: CalcJob; report: CalcReport }) {
       <div className="timeline-labels"><span>{formatDuration(report.startSeconds)}</span><span>{formatDuration(report.endSeconds)}</span></div>
       <div className="calc-results-heading">Individual availability</div>
       <div className="individual-results">{report.launchers.map((result) => {
-        const launcher = config.launchers.find((item) => item.id === result.launcherId);
+        const launcher = (report.world ?? config).launchers.find((item) => item.id === result.launcherId);
         const usedOrbits = Object.entries(result.orbitUsageSeconds)
           .filter(([, seconds]) => seconds > 0)
           .sort(([, first], [, second]) => second - first)
           .slice(0, 3)
           .map(([slot, seconds]) => `O${slot} ${formatDuration(seconds)}`)
           .join(" · ");
-        return <div className="individual-result" key={result.launcherId}><div><strong>{launcher?.name ?? "Deleted Ejector"}</strong><span>{formatPercent(result.availableRatio)}</span></div><small>{formatDuration(result.availableSeconds)} · {result.windows.length} windows{usedOrbits ? ` · ${usedOrbits}` : ""}</small><div className="individual-bar"><span style={{ width: `${result.availableRatio * 100}%` }} /></div></div>;
+        return <div className="individual-result" key={result.launcherId}><div><strong>{launcher?.name ?? "Deleted Ejector"}</strong><span>{formatPercent(result.availableRatio)}</span></div>{result.shots !== undefined && <small>{result.shots} sails · {(result.shots * 60 / (report.endSeconds - report.startSeconds)).toFixed(2)} / min</small>}<small>{formatDuration(result.availableSeconds)} · {result.windows.length} windows{usedOrbits ? ` · ${usedOrbits}` : ""}</small><div className="individual-bar"><span style={{ width: `${result.availableRatio * 100}%` }} /></div></div>;
       })}</div>
-      <p className="field-note">{job.name} · Numerical result · {report.tickSeconds}s simulation tick</p>
+      <p className="field-note">{job.name} · Numerical result · {Math.round(1 / report.tickSeconds)} updates/s</p>
     </div>
   );
 }

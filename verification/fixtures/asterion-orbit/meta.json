@@ -1,0 +1,104 @@
+{
+  "galaxySeed": 17662898,
+  "galaxyAlgo": 20200403,
+  "starCount": 64,
+  "setupTick": 60,
+  "durationTicks": 1924567,
+  "totalShots": 79594,
+  "longestYearSeconds": 32075.107009669522,
+  "sampleTicks": 6,
+  "aimTicks": 600,
+  "machines": [
+    {
+      "planet": 102,
+      "ejector": 1,
+      "availableTicks": 619971
+    },
+    {
+      "planet": 102,
+      "ejector": 2,
+      "availableTicks": 755650
+    },
+    {
+      "planet": 102,
+      "ejector": 3,
+      "availableTicks": 844054
+    },
+    {
+      "planet": 102,
+      "ejector": 4,
+      "availableTicks": 867276
+    },
+    {
+      "planet": 102,
+      "ejector": 5,
+      "availableTicks": 924599
+    },
+    {
+      "planet": 102,
+      "ejector": 6,
+      "availableTicks": 791302
+    },
+    {
+      "planet": 103,
+      "ejector": 1,
+      "availableTicks": 605136
+    },
+    {
+      "planet": 103,
+      "ejector": 2,
+      "availableTicks": 788754
+    },
+    {
+      "planet": 103,
+      "ejector": 3,
+      "availableTicks": 844845
+    },
+    {
+      "planet": 103,
+      "ejector": 4,
+      "availableTicks": 808989
+    },
+    {
+      "planet": 103,
+      "ejector": 5,
+      "availableTicks": 922090
+    },
+    {
+      "planet": 103,
+      "ejector": 6,
+      "availableTicks": 917359
+    },
+    {
+      "planet": 104,
+      "ejector": 1,
+      "availableTicks": 594271
+    },
+    {
+      "planet": 104,
+      "ejector": 2,
+      "availableTicks": 809971
+    },
+    {
+      "planet": 104,
+      "ejector": 3,
+      "availableTicks": 856411
+    },
+    {
+      "planet": 104,
+      "ejector": 4,
+      "availableTicks": 593846
+    },
+    {
+      "planet": 104,
+      "ejector": 5,
+      "availableTicks": 910550
+    },
+    {
+      "planet": 104,
+      "ejector": 6,
+      "availableTicks": 910028
+    }
+  ],
+  "samples": 5773698
+}

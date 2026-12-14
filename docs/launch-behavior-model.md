@@ -147,7 +147,7 @@ The current orbit only changes when it first becomes invalid and a subsequent se
 
 Availability is stateful. It is not sufficient to evaluate each timestamp independently.
 
-- Each CALC run initializes its EM-Rail Ejector states at the run interval start.
+- Each CALC run replays the same state history as the live view from time zero. The selected interval limits accounting only.
 - Search ticks are aligned to the global 0.25-second grid.
 - EM-Rail Ejector availability between ticks is treated as constant.
 - Window boundaries therefore have 0.25-second resolution.
@@ -177,7 +177,7 @@ An EM-Rail Ejector using Auto Orbit counts toward exactly one Dyson Swarm at a t
 - Orbit highlighting reflects the current firing status; arbitrary visible arcs are no longer meaningful.
 - Simulation display scaling never affects physics calculations.
 
-## Precision and limitations
+## Precision and limitations of the legacy 4 Hz model
 
 - Solar Sail flight time is not simulated.
 - Sail inventory, power, and firing rate are not simulated. The game charges for `2 s` and cools down for `1 s` between sails, so a continuously available EM-Rail Ejector fires 20 sails per minute.
@@ -187,3 +187,22 @@ An EM-Rail Ejector using Auto Orbit counts toward exactly one Dyson Swarm at a t
 - Launcher positions use the surface point. The game measures from the muzzle, a few meters above the surface.
 - Atmospheric effects and terrain are not modeled.
 - When configuration changes, live state is reset and CALC results become outdated.
+
+## Native 60 Hz mode
+
+DSP epoch scenes replay every game tick. IDs are factory-local and set search phase.
+An unassigned ID gets the next number on its own body before CALC selection.
+During an automatic search, the game restores the preferred orbit when the
+current slot is inactive. The next alternative is attempted on its own phase,
+15 ticks after the machine's preferred search phase in a 30-tick cycle.
+If that alternative fails, the preferred orbit is still checked on this tick.
+The original short recordings missed this transition. In the 31415926 full-year
+recording, machine 4 on planet 101 loses slot 2 near tick 84184 and is already
+back on slot 1 at tick 84186.
+
+The controlled experiment assumes full power, standard sails refilled after the first
+update, 120 ticks to charge and 60 to cool down. Interrupted charging drains proportionally.
+Counts are shot events in (start, end]. Availability windows use [start, end).
+The original fitted fixtures still run the 0.25 s approximation described above.
+For the AngelStern recording, angelstern-short/shots.csv contains planet ID, local machine ID,
+absolute tick and orbit from each factory's shots.csv. Only those columns are compared.

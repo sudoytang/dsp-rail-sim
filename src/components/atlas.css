@@ -1,0 +1,27 @@
+.atlas-open { width: 100%; margin: 10px 0; background: #102b37; color: #83e5d3; border: 1px solid #26545d; }
+.atlas-open:hover { background: #174451; }
+.atlas-open:disabled { opacity: .5; }
+.modal.wide:has(.atlas) { width: min(780px,100%); background: #0b1421; }
+.atlas { color: #a6bccf; font-size: 12px; font-variant-numeric: tabular-nums; }
+.atlas p { line-height: 1.6; margin: 9px 0; }
+.atlas fieldset { display: grid; grid-template-columns: 2fr 2fr 1fr 1.3fr; gap: 10px; border: 0; padding: 0; min-width: 0; }
+.atlas label { display:grid; gap: 6px; min-width: 0; }
+.atlas select { background: #121f30; color: #effaff; border: 1px solid #304055; padding: 8px; border-radius: 5px; width: 100%; font-size: 12px; }
+.atlas-plot { position: relative; padding: 0 0 22px 38px; font: 10px monospace; }
+.atlas-grid { display: grid; width: 100%; aspect-ratio: 2; max-height: 34vh; gap: 1px; background: #101f33; }
+.atlas-grid button { display: grid; place-items: center; border: 0; color: #0b1933; padding: 0; font-size: min(12px,1.9vw); cursor: crosshair; }
+.atlas-grid button:hover, .atlas-grid button[aria-pressed=true] { outline: 2px solid white; outline-offset: -2px; }
+.atlas-y { position: absolute; inset: 0 auto 22px 0; text-align: right; width: 30px; }
+.atlas-y span { position:absolute; right:0; transform:translateY(-50%); }
+.atlas-x { margin-top: 7px; position: absolute; left: 38px; right: 0; }
+.atlas-x span { position:absolute; transform:translateX(-50%); }
+.atlas-key,.atlas-actions { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+.atlas-key label { display:flex; align-items:center; margin-right:auto; gap:4px; }
+.atlas .atlas-place { float:left; margin-right:12px; }
+.atlas-actions { clear:both; }
+.atlas-key i { width: 135px; height: 6px; border-radius: 6px; }
+.atlas-stats { display: grid; grid-template-columns: repeat(3,1fr); margin-top: 13px; gap: 10px; padding-top: 14px; border-top: 1px solid #253446; }
+.atlas-stats strong { color: #effaff; display: block; font-size: 20px; margin-top: 5px; }
+.atlas progress { flex: 1; accent-color: #43d1bb; }
+@media(max-width:650px) { .atlas fieldset { grid-template-columns: 1fr 1fr; } .atlas-stats {font-size: 10px;} }
+.atlas .atlas-precise { display:flex; align-items:center; grid-column:1/-1; }

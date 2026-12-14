@@ -18,7 +18,7 @@ async function runScan(scanId: number, request: Extract<WorkerRequest, { type: "
     const scanner = scanCalcJob(request.config, request.job);
     while (scanId === activeScan) {
       let result = scanner.next();
-      for (let count = 0; count < 100 && !result.done; count += 1) result = scanner.next();
+      for (let count = 0; count < 1000 && !result.done; count += 1) result = scanner.next();
       if (result.done) {
         post({ type: "complete", report: result.value });
         return;

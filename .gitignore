@@ -7,6 +7,7 @@ test-results/
 *.tsbuildinfo
 
 # Verification harness (game binaries and generated data stay local)
+verification/scripts/__pycache__/
 verification/refs/
 verification/decompiled/
 verification/data/

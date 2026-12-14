@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { gridSites, gridSteps, stellarYear, type AtlasMessage, type AtlasRequest, type Site } from "../simulation/atlas";
 import { storageKey } from "../storage";
 import { physics, useAppStore } from "../state/store";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { Modal } from "./Modal";
 import "./atlas.css";
 
@@ -9,10 +10,7 @@ const palette = ["#15203f","#29376d","#2b5498","#227ab0","#129da9","#36c5a5","#9
 const percent = (value: number) => (value * 100).toFixed(1) + "%";
 const degree = (value: number, axis: string) => Math.abs(value) + "°" + (value ? axis[value > 0 ? 0 : 1] : "");
 
-function FineGrid({ sites, spacing, low, high, best, point, setPoint }: {
-  sites: Site[]; spacing: number; low: number; high: number;
-  best: Site; point: Site; setPoint: (point: Site) => void;
-}) {
+function useHeatmap(sites: Site[], spacing: number, low: number, high: number) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const cols = 360 / spacing;
   const rows = 180 / spacing + 1;
@@ -30,6 +28,14 @@ function FineGrid({ sites, spacing, low, high, best, point, setPoint }: {
     ctx.putImageData(image, 0, 0);
   }, [sites, cols, rows, low, high]);
 
+  return { canvas, cols, rows };
+}
+
+function FineGrid({ sites, spacing, low, high, best, point, setPoint }: {
+  sites: Site[]; spacing: number; low: number; high: number;
+  best: Site; point: Site; setPoint: (point: Site) => void;
+}) {
+  const { canvas, cols, rows } = useHeatmap(sites, spacing, low, high);
   function select(col: number, row: number) {
     const index = 1 + (row-1)*cols + (col+cols)%cols;
     setPoint(row <= 0 ? sites[0] : row >= rows-1 ? sites[sites.length-1] : sites[index]);
@@ -60,12 +66,28 @@ function FineGrid({ sites, spacing, low, high, best, point, setPoint }: {
   </div>;
 }
 
-function Surface({ sites, spacing, place }: { sites: Site[]; spacing: number; place: (point: Site) => void }) {
-  const { best, worst, drift } = useMemo(() => ({
+function useMapStats(sites: Site[]) {
+  return useMemo(() => ({
     best: sites.reduce((a,b) => a.ratio >= b.ratio ? a : b),
     worst: sites.reduce((min,s) => Math.min(min,s.ratio), 1),
     drift: sites.reduce((max,s) => Math.max(max,s.drift), 0),
   }), [sites]);
+}
+
+function MapPreview({ sites, spacing, onOpen, name, outdated }: {
+  sites: Site[]; spacing: number; onOpen: () => void; name: string; outdated: boolean;
+}) {
+  const { best, worst } = useMapStats(sites);
+  const fixed = best.ratio - worst < 0.001;
+  const { canvas, cols, rows } = useHeatmap(sites, spacing, fixed ? 0 : worst, fixed ? 1 : best.ratio);
+  return <button className="map-preview" onClick={onOpen} disabled={outdated}
+    aria-label={"Open surface map for " + name} title={"Best sampled site · " + percent(best.ratio)}>
+    <canvas aria-hidden="true" ref={canvas} width={cols} height={rows} />
+  </button>;
+}
+
+function Surface({ sites, spacing, place }: { sites: Site[]; spacing: number; place: (point: Site) => void }) {
+  const { best, worst, drift } = useMapStats(sites);
   const [point, setPoint] = useState(best);
   const [absolute, setAbsolute] = useState(false);
   const fixed = absolute || best.ratio - worst < 0.001;
@@ -147,6 +169,55 @@ function loadMaps(): MapRun[] {
   } catch { return []; }
 }
 
+function MapCard({ run, outdated, onOpen, onRemove }: {
+  run: MapRun; outdated: boolean; onOpen: () => void; onRemove: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const result = run.result;
+  const status = outdated ? "outdated" : "progress" in result ? "running"
+    : "error" in result ? "failed" : "completed";
+  const progress = "progress" in result ? result.progress : 0;
+  const settings = [run.spacing + "°", run.years + " yr", run.slot ? "Orbit " + run.slot : "Auto", run.frequency + " Hz"].join(" · ");
+  return <article className={"calc-run map-run status-" + status}>
+    <div className="calc-run-header">
+      <button className="calc-run-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <span className="run-status-icon" />
+        <span className="run-heading">
+          <strong title={run.name + " · Surface availability"}>{run.name} · Surface availability</strong>
+          <small>{status.toUpperCase()} · {settings}</small>
+        </span>
+        {status === "running" && <span className="run-progress-value">{Math.round(progress * 100)}%</span>}
+        <span className="run-chevron">{expanded ? "▾" : "▸"}</span>
+      </button>
+      {"sites" in result && <MapPreview name={run.name} sites={result.sites} spacing={run.spacing} outdated={outdated} onOpen={onOpen} />}
+    </div>
+    {status === "running" && <div className="run-progress"><span style={{width: progress * 100 + "%"}} /></div>}
+    {expanded && <div className="calc-run-detail">
+      {outdated ? <p className="run-message">The system changed. Calculate a new map for current results.</p>
+        : "error" in result ? <p className="run-message">{result.error}</p>
+        : "sites" in result && <MapSummary sites={result.sites} />}
+      <div className="run-detail-actions">
+        {!outdated && <button className="button secondary" onClick={onOpen}>
+          {status === "running" ? "View scan" : status === "failed" ? "Review settings" : "Open map"}
+        </button>}
+        {status === "running" ? <button className="button danger-outline" onClick={onRemove}>Cancel scan</button>
+          : <button className="button danger-outline" onClick={() => setConfirm(true)}>Delete</button>}
+      </div>
+    </div>}
+    {confirm && <ConfirmDialog title="Delete surface map" message={"Delete the surface map for " + run.name + "?"}
+      detail={settings} confirmLabel="Delete" danger onCancel={() => setConfirm(false)} onConfirm={onRemove} />}
+  </article>;
+}
+
+function MapSummary({ sites }: { sites: Site[] }) {
+  const { best } = useMapStats(sites);
+  return <div className="map-summary">
+    <span>Best site · {degree(best.lat,"NS")} {degree(best.lon,"EW")}</span>
+    <strong className="run-summary">{percent(best.ratio)}</strong>
+  </div>;
+}
+
 export function AtlasRuns({ open, setOpen, showCalc }: {
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -194,21 +265,8 @@ export function AtlasRuns({ open, setOpen, showCalc }: {
     showCalc();
   };
   return <>
-    {runs.map(run => {
-      const outdated = run.basis !== basis;
-      const status = outdated ? "Outdated" : "progress" in run.result ? percent(run.result.progress)
-        : "error" in run.result ? "Failed" : "Completed";
-      return <article className="calc-run map-run" key={run.id}>
-        <button className="calc-run-toggle" disabled={outdated} onClick={() => { select(run.id); setOpen(true); }}>
-          <span className="run-heading">
-            <strong>{run.name} · Surface availability</strong>
-            <small>{status} · {run.spacing}° · {run.years} × year · {run.slot ? "Orbit " + run.slot : "Auto"} · {run.frequency} Hz</small>
-          </span>
-          {!outdated && <span className="run-chevron">▸</span>}
-        </button>
-        <button className="button danger-outline" onClick={() => remove(run.id)}>{active === run ? "Cancel" : "Delete"}</button>
-      </article>;
-    })}
+    {runs.map(run => <MapCard key={run.id} run={run} outdated={run.basis !== basis}
+      onOpen={() => { select(run.id); setOpen(true); }} onRemove={() => remove(run.id)} />)}
     {open && <Atlas run={current} busy={!!active} start={start}
       detach={() => select(null)} cancel={() => { if (current) remove(current.id); select(null); }}
       onClose={() => { setOpen(false); select(null); }} />}

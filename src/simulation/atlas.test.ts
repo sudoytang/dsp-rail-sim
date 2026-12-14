@@ -43,3 +43,14 @@ it.each([1, 4] as const)("runs a preview at %i Hz", frequency => {
     expect(ticks).toBeCloseTo(Math.round(ticks), 9);
   }
 });
+
+it.each([[5, 2522], [2, 16022], [1, 64442]])("scans the entire %i° grid with unique poles", (spacing, count) => {
+  const config = createDefaultConfig();
+  config.epochTick = 60;
+  config.bodies[0].orbit.periodSeconds = 3;
+  const sites = finish(scanAtlas({ config, bodyId: "planet-1", slot: 0, years: 1, spacing, frequency: 1 }));
+  expect(sites).toHaveLength(count);
+  expect(sites.filter(s => Math.abs(s.lat) === 90)).toHaveLength(2);
+  expect(sites[Math.floor(count / 2)]).toMatchObject({ lat: 0, lon: 0 });
+  expect(sites.slice(-512).every(s => Number.isFinite(s.ratio))).toBe(true);
+});

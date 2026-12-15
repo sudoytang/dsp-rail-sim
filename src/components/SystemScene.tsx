@@ -25,7 +25,7 @@ interface WorldObjects {
   axes: Map<string, THREE.Line>;
   belts: Map<string, ReturnType<typeof swarm>>;
   lineMaterials: LineMaterial[];
-  launchers: Map<string, { mesh: THREE.Mesh; upLine: THREE.Line; aimLine: THREE.Line; flights: Flights }>;
+  launchers: Map<string, { mesh: THREE.Mesh; upLine: THREE.Line; flights: Flights }>;
   pickables: THREE.Object3D[];
 }
 
@@ -282,14 +282,9 @@ function buildWorld(config: SimulationConfig, width: number, height: number, phy
       new THREE.LineBasicMaterial({ color: "#e2e8f0" }),
     );
     root.add(upLine);
-    const aimLine = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
-      new THREE.LineBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
-    );
-    root.add(aimLine);
     const flights = (previous?.physical === physical && timeIsContinuous ? previous.launchers.get(item.id)?.flights : null) ?? new Flights();
     root.add(flights.points);
-    launchers.set(item.id, { mesh, upLine, aimLine, flights });
+    launchers.set(item.id, { mesh, upLine, flights });
   }
   return { physical, root, bodyMeshes, moonOrbits, axes, belts, lineMaterials, launchers, pickables };
 }
@@ -340,13 +335,6 @@ function updateWorld(world: WorldObjects, config: SimulationConfig, system: Syst
       color: cloud.color,
     } : null;
     const gain = !focus || focus === launcher.id ? 1 : .24;
-    visual.aimLine.visible = !!path;
-    if (path) {
-      setLinePoints(visual.aimLine, path.start, path.end);
-      const beam = visual.aimLine.material as THREE.LineBasicMaterial;
-      beam.color.set(path.color);
-      beam.opacity = .2 * gain;
-    }
     visual.flights.update(motionTime, path, gain);
   }
 }

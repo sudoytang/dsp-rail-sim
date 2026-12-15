@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-const duration = 4.5;
+const duration = 3;
 const interval = 1.5;
 const samples = 24;
 const capacity = 4;

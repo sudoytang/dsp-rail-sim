@@ -1,5 +1,5 @@
 import { storageKey } from "../storage";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAppStore } from "../state/store";
 import { CalcPanel } from "./CalcPanel";
 import { Inspector } from "./Inspector";
@@ -10,15 +10,9 @@ export function RightPanel() {
   const selection = useAppStore((state) => state.selection);
   const [tab, setTab] = useState<PanelTab>(loadTab);
   const [atlasOpen, setAtlasOpen] = useState(false);
-  const initialSelection = useRef(true);
-
-  useEffect(() => {
-    if (initialSelection.current) {
-      initialSelection.current = false;
-      return;
-    }
-    setTab("setup");
-  }, [selection.type, selection.id]);
+  const name = useAppStore(({ config }) => selection.type === "star" ? config.star.name :
+    (selection.type === "body" ? config.bodies : selection.type === "cloud" ? config.clouds : config.launchers)
+      .find(item => item.id === selection.id)?.name);
 
   useEffect(() => {
     try {
@@ -31,7 +25,7 @@ export function RightPanel() {
     <aside className="panel right-panel">
       <div className="panel-tabs" role="tablist"><button role="tab" aria-selected={tab === "setup"} className={tab === "setup" ? "active" : ""} onClick={() => setTab("setup")}>SETUP</button><button role="tab" aria-selected={tab === "calc"} className={tab === "calc" ? "active" : ""} onClick={() => setTab("calc")}>CALC</button></div>
       <div role="tabpanel" hidden={tab !== "setup"}><Inspector key={selection.type + selection.id} openMap={() => setAtlasOpen(true)} /></div>
-      <div role="tabpanel" hidden={tab !== "calc"}><CalcPanel atlasOpen={atlasOpen} setAtlasOpen={setAtlasOpen} showCalc={() => setTab("calc")} /></div>
+      <div role="tabpanel" hidden={tab !== "calc"}><button className="selection-link" onClick={() => setTab("setup")}>Inspect {name} →</button><CalcPanel atlasOpen={atlasOpen} setAtlasOpen={setAtlasOpen} showCalc={() => setTab("calc")} /></div>
     </aside>
   );
 }

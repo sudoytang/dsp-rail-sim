@@ -12,6 +12,7 @@ import { CalcDialog } from "./CalcDialog";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 const STATUS_LABELS: Record<CalcRunState["status"], string> = {
+  cancelled: "CANCELLED",
   queued: "QUEUED",
   running: "RUNNING",
   completed: "COMPLETED",
@@ -103,13 +104,18 @@ export function CalcPanel({ atlasOpen, setAtlasOpen, showCalc }: {
     setWorkerTick((tick) => tick + 1);
   };
 
-  const removeJob = (job: CalcJob) => {
+  const stop = (job: CalcJob) => {
     if (activeId.current === job.id) {
       workerRef.current?.terminate();
       workerRef.current = null;
       activeId.current = null;
       setWorkerTick((tick) => tick + 1);
     }
+    setCalcRun(job.id, { status: "cancelled", progress: 0 });
+  };
+
+  const removeJob = (job: CalcJob) => {
+    stop(job);
     deleteCalcJob(job.id);
     setPendingDelete(null);
   };
@@ -119,6 +125,8 @@ export function CalcPanel({ atlasOpen, setAtlasOpen, showCalc }: {
       <div className="section-title window-title"><div><span className="eyebrow">BATCH ANALYSIS</span><h2>Calculations</h2></div><button className="button primary small-button" onClick={() => setDialogOpen(true)}>Add calculation</button></div>
       <button className="button atlas-open" onClick={() => setAtlasOpen(true)}
         disabled={!config.clouds.length || !config.bodies.some(b => b.kind === "rocky")}>Surface availability map</button>
+      {(!config.clouds.length || !config.bodies.some(b => b.kind === "rocky")) &&
+        <p className="field-note">Maps require a terrestrial body and a Dyson Swarm orbit. Add missing objects in Manage.</p>}
       {Object.keys(reports).length > 0 && <button className="button secondary" onClick={() => setCompare(true)}>Compare runs</button>}
       {compare && <Comparison onClose={() => setCompare(false)} />}
       <AtlasRuns open={atlasOpen} setOpen={setAtlasOpen} showCalc={showCalc} />
@@ -143,7 +151,10 @@ export function CalcPanel({ atlasOpen, setAtlasOpen, showCalc }: {
               {open && <div className="calc-run-detail">
                 {report && run.status !== "completed" && <p className="run-message">Showing the last completed snapshot.</p>}
                 {report ? <CalcResults job={job} report={report} /> : <p className="run-detail-empty">No result is available for this run.</p>}
-                <div className="run-detail-actions"><span>Interval {formatDuration(job.startSeconds)} → {formatDuration(job.endSeconds)}</span><button className="button secondary" onClick={() => runAgain(job.id)} disabled={!job.entries.length || run.status === "running" || run.status === "queued"}>Run again</button><button className="button danger-outline" onClick={() => setPendingDelete(job)}>Delete</button></div>
+                <div className="run-detail-actions"><span>Interval {formatDuration(job.startSeconds)} → {formatDuration(job.endSeconds)}</span>{run.status === "running" || run.status === "queued"
+                  ? <button className="button danger-outline" onClick={() => stop(job)}>Cancel run</button>
+                  : job.entries.length ? <button className="button secondary" onClick={() => runAgain(job.id)}>Run again</button>
+                  : <small>Create a calculation with existing Ejectors.</small>}<button className="button danger-outline" onClick={() => setPendingDelete(job)}>Delete</button></div>
               </div>}
             </article>;
           })}
@@ -157,12 +168,14 @@ export function CalcPanel({ atlasOpen, setAtlasOpen, showCalc }: {
 
 function CalcResults({ job, report }: { job: CalcJob; report: CalcReport }) {
   const config = useAppStore((state) => state.config);
+  const selection = useAppStore(s => s.selection);
   const segments = activitySegments(report);
   const chart = activityChartPaths(segments, report.startSeconds, report.endSeconds);
   return (
     <div className="report calc-report">
       {report.world && <button className="button secondary" onClick={() => downloadConfig(report.world!, "AU")}>Export run inputs</button>}
-      <div className="ratio-card"><span>AGGREGATE MACHINE AVAILABILITY</span><strong>{formatPercent(report.aggregateRatio)}</strong></div>
+      <div className="ratio-card"><span>Average availability</span><strong>{formatPercent(report.aggregateRatio)}</strong></div>
+      <p className="field-note">Mean share of the interval each selected Ejector could launch.</p>
       <div className="coverage-card"><span>System coverage</span><strong>{formatPercent(report.systemCoverageRatio)}</strong><small>At least one selected Ejector can launch</small></div>
       <div className="activity-chart-heading"><span>Working Ejectors</span><small>0–{report.launchers.length}</small></div>
       <div className="activity-chart">
@@ -180,7 +193,7 @@ function CalcResults({ job, report }: { job: CalcJob; report: CalcReport }) {
           .slice(0, 3)
           .map(([slot, seconds]) => `O${slot} ${formatDuration(seconds)}`)
           .join(" · ");
-        return <div className="individual-result" key={result.launcherId}><div><strong>{launcher?.name ?? "Deleted Ejector"}</strong><span>{formatPercent(result.availableRatio)}</span></div>{result.shots !== undefined && <small>{result.shots} sails · {(result.shots * 60 / (report.endSeconds - report.startSeconds)).toFixed(2)} / min</small>}<small>{formatDuration(result.availableSeconds)} · {result.windows.length} windows{usedOrbits ? ` · ${usedOrbits}` : ""}</small><div className="individual-bar"><span style={{ width: `${result.availableRatio * 100}%` }} /></div></div>;
+        return <div className={"individual-result" + (selection.type === "launcher" && selection.id === result.launcherId ? " highlighted" : "")} key={result.launcherId}><div><strong>{launcher?.name ?? "Deleted Ejector"}</strong><span>{formatPercent(result.availableRatio)}</span></div>{result.shots !== undefined && <small>{result.shots} sails · {(result.shots * 60 / (report.endSeconds - report.startSeconds)).toFixed(2)} / min</small>}<small>{formatDuration(result.availableSeconds)} · {result.windows.length} windows{usedOrbits ? ` · ${usedOrbits}` : ""}</small><div className="individual-bar"><span style={{ width: `${result.availableRatio * 100}%` }} /></div></div>;
       })}</div>
       <p className="field-note">{job.name} · Numerical result · {Math.round(1 / report.tickSeconds)} updates/s</p>
     </div>

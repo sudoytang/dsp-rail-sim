@@ -22,7 +22,7 @@ export function Comparison({ onClose }: { onClose: () => void }) {
       <p>Select a reference run to compare average machine availability. Each calculation keeps its last four completed runs on this device.</p>
       <div className="compare-scroll">
         <table>
-          <thead><tr><th>Reference / run</th><th>Available</th><th>Δ pp</th><th>Coverage</th><th>Longest idle</th><th>Sails/min</th><th>Inputs</th></tr></thead>
+          <thead><tr><th>Reference / run</th><th>Average availability</th><th>Δ pp</th><th>System coverage</th><th>Longest idle</th><th>Sails/min</th><th>Inputs</th></tr></thead>
           <tbody>{rows.map(({ key, job, report, metrics }) => {
             const diff = (report.aggregateRatio - base.report.aggregateRatio) * 100;
             return <tr key={key} className={key === base.key ? "reference" : ""}>
@@ -40,7 +40,7 @@ export function Comparison({ onClose }: { onClose: () => void }) {
           })}</tbody>
         </table>
       </div>
-      <p>Idle measures the longest interval when no selected machine was available. Sails/min is fleet output under full power with standard sails. Different observation windows or fleet sizes can change the ranking.</p>
+      <p>Δ pp measures percentage points from the reference. Idle measures the longest interval when no selected machine was available. Sails/min is fleet output under full power with standard sails. Different observation windows or fleet sizes can change the ranking.</p>
     </div>
   </Modal>;
 }

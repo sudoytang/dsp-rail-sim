@@ -10,7 +10,7 @@ import { launcherState, orbitalBasis, systemState } from "../simulation/astronom
 import { LaunchSimulation } from "../simulation/launchSimulation";
 import type { BodyParameters, SimulationConfig, SystemState, VisibilityState } from "../simulation/types";
 import { displayBodyRadius, displayCloudPoint, displayMoonOrbitRadius, displayOrbitRadius, displayStarRadius, toThree } from "../rendering/sceneScale";
-import { highlightedLauncherId } from "../selection";
+import { glow, swarm } from "../rendering/swarm";
 import { useAppStore } from "../state/store";
 import type { Selection } from "../state/store";
 
@@ -22,15 +22,15 @@ interface WorldObjects {
   bodyMeshes: Map<string, THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>>;
   moonOrbits: Map<string, Line2>;
   axes: Map<string, THREE.Line>;
-  cloudLines: Map<string, Line2>;
+  belts: Map<string, ReturnType<typeof swarm>>;
   lineMaterials: LineMaterial[];
-  launchers: Map<string, { mesh: THREE.Mesh; upLine: THREE.Line; aimLine: THREE.Line; sails: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> }>;
+  launchers: Map<string, { mesh: THREE.Mesh; upLine: THREE.Line; aimLine: THREE.Line; sails: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> }>;
   pickables: THREE.Object3D[];
-  lastColorVisibility: VisibilityState | null;
-  lastColorLauncherId: string | null;
 }
 
 export function SystemScene() {
+  const [labels, setLabels] = useState(false);
+  const tags = useRef<HTMLDivElement>(null);
   const [physical, setPhysical] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -38,7 +38,7 @@ export function SystemScene() {
   const fleetRef = useRef<{ simulation: LaunchSimulation; config: SimulationConfig } | null>(null);
   const timeRef = useRef(useAppStore.getState().currentTimeSeconds);
   const config = useAppStore((state) => state.config);
-  const selection = useAppStore((state) => state.selection);
+
 
   useEffect(() => {
     const container = containerRef.current;
@@ -98,6 +98,7 @@ export function SystemScene() {
     renderer.domElement.addEventListener("pointerup", onPointerUp);
 
     let frame = 0;
+    let motionTime = 0;
     let previousFrame: number | undefined;
     let lastPublish = 0;
     let lastVisibility = 0;
@@ -110,6 +111,8 @@ export function SystemScene() {
       const state = useAppStore.getState();
       if (state.playing) {
         timeRef.current += delta * state.playbackSpeed;
+        // Keep decorative particles legible at 30×–1000× without slowing the simulation.
+        motionTime += delta * Math.min(2, state.playbackSpeed);
         if (now - lastPublish > 100) {
           state.setCurrentTime(timeRef.current);
           lastPublish = now;
@@ -142,10 +145,26 @@ export function SystemScene() {
           lastVisibility = now;
           lastVisibilityTime = timeRef.current;
         }
-        updateWorld(worldRef.current, currentConfig, system, timeRef.current, latestVisibilities);
+        updateWorld(worldRef.current, currentConfig, system, motionTime, latestVisibilities);
       }
       controls.update();
       renderer.render(scene, camera);
+      const world = worldRef.current;
+      if (world && tags.current) {
+        const pos = new THREE.Vector3();
+        for (const tag of tags.current.children as HTMLCollectionOf<HTMLElement>) {
+          const id = tag.dataset.id!;
+          const body = world.bodyMeshes.get(id);
+          const belt = world.belts.get(id);
+          if (body) pos.copy(body.position);
+          else if (belt) pos.set(1, 0, 0).multiplyScalar(belt.plane.userData.radius).applyQuaternion(belt.plane.quaternion);
+          else continue;
+          pos.project(camera);
+          tag.hidden = Math.abs(pos.z) > 1;
+          tag.style.left = (1 + pos.x) * 50 + "%";
+          tag.style.top = (1 - pos.y) * 50 + "%";
+        }
+      }
       frame = requestAnimationFrame(animate);
     };
     frame = requestAnimationFrame(animate);
@@ -178,20 +197,14 @@ export function SystemScene() {
     timeRef.current = useAppStore.getState().currentTimeSeconds;
   }, [config, physical]);
 
-  useEffect(() => {
-    const world = worldRef.current;
-    if (!world) return;
-    for (const [id, mesh] of world.bodyMeshes) {
-      const active = selection.type === "body" && selection.id === id;
-      mesh.material.emissive.set(active ? "#2563eb" : "#000000");
-      mesh.material.emissiveIntensity = active ? 0.18 : 0;
-    }
-  }, [selection, config, physical]);
-
   return (
     <div className="scene-wrap">
       <div className="scene" ref={containerRef} />
-      <div className="scene-topline"><span className="live-pill"><i /> LIVE ORBITAL VIEW</span><button className="scale-mode" aria-pressed={physical} onClick={() => setPhysical(v => !v)}
+      {labels && <div className="scene-tags" ref={tags}>
+        {config.bodies.map(b => <span key={b.id} data-id={b.id}>{b.name}</span>)}
+        {config.clouds.map(c => <span style={{ borderColor: c.color }} key={c.id} data-id={c.id}>Orbit {c.slot}</span>)}
+      </div>}
+      <div className="scene-topline"><span className="live-pill"><i /> LIVE ORBITAL VIEW</span><button className="scale-mode" aria-pressed={labels} onClick={() => setLabels(!labels)}>Labels</button><button className="scale-mode" aria-pressed={physical} onClick={() => setPhysical(v => !v)}
           title="Switch between schematic and true distances. Markers are illustrative.">{physical ? "True scale" : "Compressed"} ⇄</button></div>
       <div className="scene-help">Drag to orbit · Scroll to zoom · Click an object to inspect</div>
     </div>
@@ -203,7 +216,7 @@ function buildWorld(config: SimulationConfig, width: number, height: number, phy
   const bodyMeshes = new Map<string, THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>>();
   const moonOrbits = new Map<string, Line2>();
   const axes = new Map<string, THREE.Line>();
-  const cloudLines = new Map<string, Line2>();
+  const belts = new Map<string, ReturnType<typeof swarm>>();
   const lineMaterials: LineMaterial[] = [];
   const resolution = new THREE.Vector2(width, height);
   const pickables: THREE.Object3D[] = [];
@@ -237,27 +250,14 @@ function buildWorld(config: SimulationConfig, width: number, height: number, phy
 
   for (const cloud of config.clouds) {
     const basis = orbitalBasis(cloud.inclinationDeg, cloud.ascendingNodeDeg);
-    const geometry = new LineGeometry();
-    geometry.setPositions(orbitPositions(displayOrbitRadius(cloud.radiusM, physical), basis.p, basis.q, 360));
-    const material = new LineMaterial({ color: cloud.color, linewidth: 1.55, transparent: true, opacity: 0.9, resolution });
-    const line = new Line2(geometry, material);
-    line.frustumCulled = false;
-    root.add(line);
-    lineMaterials.push(material);
-    cloudLines.set(cloud.id, line);
+    const radius = displayOrbitRadius(cloud.radiusM, physical);
+    const belt = swarm(radius, basis.p, basis.q, cloud.color, cloud.slot, Math.min(7000, Math.floor(60000 / config.clouds.length)));
+    belt.plane.userData.radius = radius;
+    root.add(belt.plane);
+    belts.set(cloud.id, belt);
   }
 
-  const sailMaterial = new THREE.PointsMaterial({
-    color: "#fef3c7",
-    size: 0.22,
-    map: createSailTexture(),
-    transparent: true,
-    opacity: 0.95,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    sizeAttenuation: true,
-  });
-  const launchers = new Map<string, { mesh: THREE.Mesh; upLine: THREE.Line; aimLine: THREE.Line; sails: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> }>();
+  const launchers = new Map<string, { mesh: THREE.Mesh; upLine: THREE.Line; aimLine: THREE.Line; sails: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> }>();
   for (const item of config.launchers) {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshBasicMaterial({ color: "#f8fafc" }));
     mesh.userData.selection = { type: "launcher", id: item.id };
@@ -270,22 +270,24 @@ function buildWorld(config: SimulationConfig, width: number, height: number, phy
     root.add(upLine);
     const aimLine = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
-      new THREE.LineBasicMaterial({ color: "#4ade80", transparent: true, opacity: 0.9 }),
+      new THREE.LineBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
     root.add(aimLine);
-    const sailPositions = new Float32Array(6 * 3);
+    const sailPositions = new Float32Array(48 * 3);
     const sailGeometry = new THREE.BufferGeometry();
     sailGeometry.setAttribute("position", new THREE.BufferAttribute(sailPositions, 3));
-    const sails = new THREE.Points(sailGeometry, sailMaterial);
+    const lights = Float32Array.from({ length: 48 }, (_, i) => 1.65 * Math.exp(-(i % 16) / 5));
+    sailGeometry.setAttribute("light", new THREE.BufferAttribute(lights, 1));
+    const sails = new THREE.Points(sailGeometry, glow("#ffffff"));
     sails.frustumCulled = false;
     sails.visible = false;
     root.add(sails);
     launchers.set(item.id, { mesh, upLine, aimLine, sails });
   }
-  return { physical, root, bodyMeshes, moonOrbits, axes, cloudLines, lineMaterials, launchers, pickables, lastColorVisibility: null, lastColorLauncherId: null };
+  return { physical, root, bodyMeshes, moonOrbits, axes, belts, lineMaterials, launchers, pickables };
 }
 
-function updateWorld(world: WorldObjects, config: SimulationConfig, system: SystemState, timeSeconds: number, visibilities: Record<string, VisibilityState> | null): void {
+function updateWorld(world: WorldObjects, config: SimulationConfig, system: SystemState, motionTime: number, visibilities: Record<string, VisibilityState> | null): void {
   for (const body of config.bodies.filter((item) => item.parentId === null)) updateBody(world, system, body);
   for (const body of config.bodies.filter((item) => item.parentId !== null)) {
     updateBody(world, system, body);
@@ -294,6 +296,21 @@ function updateWorld(world: WorldObjects, config: SimulationConfig, system: Syst
     if (parentMesh && orbit) orbit.position.copy(parentMesh.position);
   }
 
+  const selection = useAppStore.getState().selection;
+  const focus = selection.type === "launcher" ? selection.id : null;
+  const blockers = focus ? visibilities?.[focus]?.candidate?.blockedBy : undefined;
+  for (const [id, mesh] of world.bodyMeshes) {
+    const blocked = blockers?.includes(id);
+    mesh.material.emissive.set(blocked ? "#ff593d" : "#2563eb");
+    mesh.material.emissiveIntensity = blocked ? .8 : selection.type === "body" && selection.id === id ? .25 : 0;
+  }
+  const target = focus ? visibilities?.[focus]?.currentOrbitSlot || config.launchers.find(l => l.id === focus)?.targetOrbitSlot : 0;
+  for (const cloud of config.clouds) {
+    const belt = world.belts.get(cloud.id)!;
+    const active = selection.type === "cloud" ? selection.id === cloud.id : target === cloud.slot;
+    belt.points.material.uniforms.gain.value = active ? 1.45 : target || selection.type === "cloud" ? .54 : 1;
+    belt.points.rotation.z = (motionTime * .024) % (2 * Math.PI);
+  }
   for (const launcher of config.launchers) {
     const visual = world.launchers.get(launcher.id);
     const body = config.bodies.find((item) => item.id === launcher.bodyId);
@@ -314,12 +331,18 @@ function updateWorld(world: WorldObjects, config: SimulationConfig, system: Syst
       const start = visual.mesh.position;
       const end = displayCloudPoint(insertion, cloud.radiusM, world.physical);
       setLinePoints(visual.aimLine, start, end);
+      const beam = visual.aimLine.material as THREE.LineBasicMaterial;
+      const gain = !focus || focus === launcher.id ? 1 : .24;
+      beam.color.set(cloud.color);
+      beam.opacity = .54 * gain;
+      visual.sails.material.uniforms.tint.value.copy(beam.color);
+      visual.sails.material.uniforms.gain.value = gain;
       visual.aimLine.visible = true;
       visual.sails.visible = true;
       const position = visual.sails.geometry.getAttribute("position") as THREE.BufferAttribute;
-      const phase = (timeSeconds * 0.45 + hashPhase(launcher.id)) % 1;
-      for (let index = 0; index < 6; index += 1) {
-        const amount = (phase + index / 6) % 1;
+      const phase = (motionTime * .22 + hashPhase(launcher.id)) % 1;
+      for (let index = 0; index < 48; index += 1) {
+        const amount = Math.max(0, (phase + Math.floor(index / 16) / 3) % 1 - (index % 16) * .003);
         position.setXYZ(index, start.x + (end.x - start.x) * amount, start.y + (end.y - start.y) * amount, start.z + (end.z - start.z) * amount);
       }
       position.needsUpdate = true;
@@ -329,21 +352,6 @@ function updateWorld(world: WorldObjects, config: SimulationConfig, system: Syst
     }
   }
 
-  const selectedId = highlightedLauncherId(useAppStore.getState().selection);
-  const selectedVisibility = selectedId ? visibilities?.[selectedId] ?? null : null;
-  if (selectedVisibility !== world.lastColorVisibility || selectedId !== world.lastColorLauncherId) {
-    world.lastColorVisibility = selectedVisibility;
-    world.lastColorLauncherId = selectedId ?? null;
-    for (const [id, line] of world.cloudLines) {
-      const item = config.clouds.find((candidate) => candidate.id === id);
-      if (!item) continue;
-      const base = new THREE.Color(item.color);
-      const firing = selectedVisibility?.currentOrbitSlot === item.slot && selectedVisibility.available;
-      const color = firing ? new THREE.Color("#34d399") : base.clone().multiplyScalar(0.63);
-      line.material.color.copy(color);
-      line.material.opacity = firing ? 1 : 0.74;
-    }
-  }
 }
 
 function updateBody(world: WorldObjects, system: SystemState, body: BodyParameters): void {
@@ -405,23 +413,6 @@ function hashPhase(id: string): number {
   let hash = 0;
   for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) % 997;
   return hash / 997;
-}
-
-function createSailTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
-  const context = canvas.getContext("2d")!;
-  const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gradient.addColorStop(0, "rgba(255,255,255,1)");
-  gradient.addColorStop(0.22, "rgba(255,248,210,0.95)");
-  gradient.addColorStop(0.58, "rgba(250,204,21,0.38)");
-  gradient.addColorStop(1, "rgba(250,204,21,0)");
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 64, 64);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
 }
 
 function createStarfield(): THREE.Points {

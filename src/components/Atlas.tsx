@@ -1,3 +1,4 @@
+import { OrbitSelector } from "./OrbitSelector";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { gridSites, gridSteps, stellarYear, type AtlasMessage, type AtlasRequest, type Site } from "../simulation/atlas";
 import { storageKey } from "../storage";
@@ -169,14 +170,15 @@ function loadMaps(): MapRun[] {
   } catch { return []; }
 }
 
-function MapCard({ run, outdated, onOpen, onRemove }: {
+function MapCard({ run, outdated, onOpen, onRemove, onRepeat, onCancel }: {
+  onRepeat?: () => void; onCancel: () => void;
   run: MapRun; outdated: boolean; onOpen: () => void; onRemove: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const result = run.result;
   const status = outdated ? "outdated" : "progress" in result ? "running"
-    : "error" in result ? "failed" : "completed";
+    : "error" in result ? result.error === "Scan cancelled." ? "cancelled" : "failed" : "completed";
   const progress = "progress" in result ? result.progress : 0;
   const settings = [run.spacing + "°", run.years + " yr", run.slot ? "Orbit " + run.slot : "Auto", run.frequency + " Hz"].join(" · ");
   return <article className={"calc-run map-run status-" + status}>
@@ -199,9 +201,10 @@ function MapCard({ run, outdated, onOpen, onRemove }: {
         : "sites" in result && <MapSummary sites={result.sites} />}
       <div className="run-detail-actions">
         {!outdated && <button className="button secondary" onClick={onOpen}>
-          {status === "running" ? "View scan" : status === "failed" ? "Review settings" : "Open map"}
+          {status === "running" ? "View scan" : status === "failed" || status === "cancelled" ? "Review settings" : "Open map"}
         </button>}
-        {status === "running" ? <button className="button danger-outline" onClick={onRemove}>Cancel scan</button>
+        {onRepeat && <button className="button secondary" onClick={onRepeat}>Run again</button>}
+        {status === "running" ? <button className="button danger-outline" onClick={onCancel}>Cancel scan</button>
           : <button className="button danger-outline" onClick={() => setConfirm(true)}>Delete</button>}
       </div>
     </div>}
@@ -230,6 +233,7 @@ export function AtlasRuns({ open, setOpen, showCalc }: {
   const [selected, select] = useState<string | null>(null);
   const current = runs.find(r => r.id === selected);
   const active = runs.find(r => "progress" in r.result && r.basis === basis);
+  const cancelScan = (id: string) => setRuns(prev => prev.map(r => r.id === id ? { ...r, result: { error: "Scan cancelled." } } : r));
   const remove = (id: string) => setRuns(prev => prev.filter(r => r.id !== id));
 
   useEffect(() => {
@@ -266,9 +270,13 @@ export function AtlasRuns({ open, setOpen, showCalc }: {
   };
   return <>
     {runs.map(run => <MapCard key={run.id} run={run} outdated={run.basis !== basis}
+      onCancel={() => cancelScan(run.id)}
+      onRepeat={!active && config.bodies.some(b => b.id === run.bodyId && b.kind === "rocky") &&
+        config.clouds.some(c => !run.slot || c.slot === run.slot) && (run.frequency !== 60 || config.epochTick !== undefined)
+        ? () => { start(run); select(null); } : undefined}
       onOpen={() => { select(run.id); setOpen(true); }} onRemove={() => remove(run.id)} />)}
     {open && <Atlas run={current} busy={!!active} start={start}
-      detach={() => select(null)} cancel={() => { if (current) remove(current.id); select(null); }}
+      detach={() => select(null)} cancel={() => { if (current) cancelScan(current.id); select(null); }}
       onClose={() => { setOpen(false); select(null); }} />}
   </>;
 }
@@ -310,10 +318,7 @@ function Atlas({ onClose, run, busy, start, detach, cancel }: {
         <label>Planet<select value={bodyId} onChange={e => setBody(e.target.value)}>
           {bodies.map(b => <option value={b.id} key={b.id}>{b.name}</option>)}
         </select></label>
-        <label>Swarm orbit<select value={slot} onChange={e => setSlot(+e.target.value)}>
-          <option value={0}>Auto · no preference</option>
-          {config.clouds.map(c => <option key={c.id} value={c.slot}>{c.slot} · {c.name}</option>)}
-        </select></label>
+        <OrbitSelector scan value={slot} onChange={setSlot} />
         <label>Grid<select value={spacing} onChange={e => setSpacing(+e.target.value)}>
           {gridSteps.map(n => <option key={n} value={n}>{n}°</option>)}
         </select></label>
@@ -331,6 +336,7 @@ function Atlas({ onClose, run, busy, start, detach, cancel }: {
       <p>{body.parentId ? "Parent’s stellar year" : "Planet’s stellar year"} · {rotations.toFixed(2)} rotations · {offset.toFixed(1)}° spin offset. Other bodies may still be out of phase.</p>
       {result && "sites" in result && <Surface sites={result.sites} spacing={spacing} place={place}/>}
       {result && "error" in result && <p role="alert">{result.error}</p>}
+      {busy && !running && <p>Wait for the active scan or cancel it in CALC.</p>}
       <div className="atlas-actions">
         {running && <button className="button secondary" onClick={onClose}>View in CALC</button>}
         {result && "progress" in result && <><progress aria-label="Map progress" max={1} value={result.progress} />{percent(result.progress)}</>}

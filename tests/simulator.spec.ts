@@ -11,14 +11,20 @@ test("renders WebGL and calculates multiple EM-Rail Ejectors in a worker", async
   await expect(page.getByRole("heading", { name: "EM-Rail Ejector Simulator" })).toBeVisible();
   await expect(page.locator("canvas")).toBeVisible();
   await expect(page.locator(".live-status strong")).toHaveText(/^(READY TO LAUNCH|LAUNCH BLOCKED)$/);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Manage", exact: true }).click();
   await page.getByRole("button", { name: "Add Ejector to Terran I" }).click();
   await page.getByRole("dialog").getByLabel("Name").fill("EM-Rail Ejector 2");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await page.locator(".planet-info").getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Auto Orbit").check();
   await page.locator(".orbit-matrix .orbit-slot").nth(1).click();
-  await page.getByRole("button", { name: "Apply target to all Ejectors on Terran I" }).click();
+  const apply = page.getByRole("button", { name: "Apply target & Auto Orbit to 1 other Ejector on Terran I" });
+  await apply.click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await apply.click();
   await page.getByRole("button", { name: "EM-Rail Ejector 1 EJECTOR" }).click();
+  await page.locator(".planet-info").getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Auto Orbit")).toBeChecked();
   await expect(page.locator(".orbit-slot.selected")).toHaveText("2");
   await page.getByRole("tab", { name: "CALC", exact: true }).click();
@@ -33,7 +39,7 @@ test("renders WebGL and calculates multiple EM-Rail Ejectors in a worker", async
   await expect(page.locator(".calc-run.status-completed")).toBeVisible({ timeout: 45_000 });
   await expect(page.locator(".run-summary")).toContainText("%");
   await page.locator(".calc-run-toggle").click();
-  await expect(page.getByText("AGGREGATE MACHINE AVAILABILITY")).toBeVisible();
+  await expect(page.getByText("Average availability")).toBeVisible();
   await expect(page.locator(".ratio-card strong")).toContainText("%");
   await expect(page.locator(".individual-result")).toHaveCount(2);
   await expect(page.getByText("System coverage", { exact: true })).toBeVisible();
@@ -82,11 +88,13 @@ test("collapses and expands the Ejector group under a body", async ({ page }) =>
   await expect(page.getByRole("button", { name: "EM-Rail Ejector 1 EJECTOR", exact: true })).toBeVisible();
 });
 
-test("returns to the setup tab when selecting a left-panel object", async ({ page }) => {
+test("keeps CALC open until Inspect is requested", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("tab", { name: "CALC", exact: true }).click();
   await expect(page.getByRole("tab", { name: "CALC", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Giant II GIANT", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "CALC", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Inspect Giant II" }).click();
   await expect(page.getByRole("tab", { name: "SETUP", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Giant II" })).toBeVisible();
 });
@@ -102,7 +110,7 @@ test("selects an object from anywhere in its row", async ({ page }) => {
 
 test("adapts availability scope to the selected object", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Manage", exact: true }).click();
   await page.getByRole("button", { name: "Add Ejector to Satellite II-a" }).click();
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   await page.getByRole("button", { name: "Alpha STAR", exact: true }).click();
@@ -122,7 +130,7 @@ test("uses the Dyson Swarm orbit matrix and confirms deletion", async ({ page })
   await expect(page.locator(".cloud-tile:not([disabled])")).toHaveCount(2);
   await page.getByRole("button", { name: "Select Dyson Swarm II, orbit 2", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Dyson Swarm II" })).toBeVisible();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Manage", exact: true }).click();
   await expect(page.locator(".cloud-orbit-heading small")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "New", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Delete Dyson Swarm I", exact: true }).click();
@@ -144,7 +152,7 @@ test("uses the Dyson Swarm orbit matrix and confirms deletion", async ({ page })
 
 test("edits objects through parameter dialogs and confirms deletion", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Manage", exact: true }).click();
   await page.getByRole("button", { name: "Add object to Alpha" }).click();
   await page.getByLabel("Object type").selectOption("giant");
   await page.getByRole("dialog").getByLabel("Name").fill("Test Giant");
@@ -169,6 +177,7 @@ test("edits objects through parameter dialogs and confirms deletion", async ({ p
   await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.locator(".moon-row")).toHaveCount(1);
   await page.getByRole("button", { name: "EM-Rail Ejector 1 EJECTOR" }).click();
+  await page.locator(".planet-info").getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Latitude").fill("45");
   await expect(page.getByLabel("Latitude")).toHaveValue("45");
 });
@@ -183,9 +192,12 @@ test("exports AU distances and imports the configuration", async ({ page }) => {
   expect(exported.distanceUnit).toBe("AU");
   expect(exported.bodies[0].orbit.radius).toBe(1);
   await page.getByRole("button", { name: "Alpha STAR" }).click();
+  await page.locator(".planet-info").getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Radius coefficient").fill("1.8");
+  await page.getByLabel("Radius coefficient").press("Enter");
   await page.locator('input[type="file"]').setInputFiles({ name: "system.json", mimeType: "application/json", buffer: Buffer.from(source) });
   await page.getByRole("button", { name: "Alpha STAR" }).click();
+  await page.locator(".planet-info").getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Radius coefficient")).toHaveValue("1");
 });
 
@@ -215,7 +227,7 @@ test("places a sampled site and compares stored runs after a reload", async ({pa
   await page.goto("/");
   const calc = page.getByRole("tab", {name:"CALC", exact:true});
   await calc.click();
-  await page.locator(".atlas-open").click();
+  await page.locator(".calc-section .atlas-open").click();
   const atlas = page.getByRole("dialog");
   await atlas.getByLabel("Grid").selectOption("30");
   await atlas.getByLabel("Window").selectOption("1");
@@ -223,6 +235,8 @@ test("places a sampled site and compares stored runs after a reload", async ({pa
   await atlas.getByText("Calculate map").click();
   await atlas.locator(".atlas-grid button").first().click();
   await atlas.getByText("Place ejector at selected site").click();
+  await page.locator(".selection-link").click();
+  await page.locator(".planet-info").getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Latitude")).toHaveValue("90");
   await calc.click();
   await page.getByRole("button", {name:"Add calculation", exact:true}).click();
@@ -248,7 +262,7 @@ test("opens a satellite as information and keeps its map in CALC", async ({ page
   await page.goto("/");
   await page.getByRole("button", { name: "Satellite II-a SATELLITE", exact: true }).click();
   await expect(page.locator(".inspector-section input")).toHaveCount(0);
-  await page.locator(".planet-info").getByText("Edit").click();
+  await page.locator(".planet-info").getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Rotation period")).toBeVisible();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await page.locator(".planet-info .atlas-open").click();
@@ -278,7 +292,7 @@ test("opens a satellite as information and keeps its map in CALC", async ({ page
 test("selects and restores a 1° map and cancels a detailed scan", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Terran I TERRESTRIAL", exact: true }).click();
-  await page.locator(".planet-info").getByText("Edit").click();
+  await page.locator(".planet-info").getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Orbital period").fill("10");
   await page.getByLabel("Orbital period").press("Tab");
   await page.locator(".planet-done").click();
@@ -305,4 +319,30 @@ test("selects and restores a 1° map and cancels a detailed scan", async ({ page
   await dialog.getByText("Calculate map").click();
   await dialog.getByText("Cancel scan").click();
   await expect(dialog.getByText("Calculate map")).toBeVisible();
+});
+
+test("validates draft values, confirms inspector deletion and seeks beyond one hour", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/");
+  await expect(page.locator(".live-status")).toBeVisible();
+  await page.getByRole("button", { name: "Labels" }).click();
+  await expect(page.locator(".scene-tags")).toContainText("Orbit 1");
+  const seek = page.getByPlaceholder("Seconds");
+  await seek.fill("3712");
+  await seek.press("Enter");
+  await expect(page.locator(".time-slider")).toHaveValue("3712");
+  await page.locator(".planet-info").getByRole("button", { name: "Edit", exact: true }).click();
+  const latitude = page.getByLabel("Latitude");
+  await latitude.fill("-45");
+  await latitude.press("Escape");
+  await expect(latitude).toHaveValue("20");
+  await latitude.fill("91");
+  await latitude.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Restored");
+  await latitude.fill("-35");
+  await latitude.press("Enter");
+  await page.getByRole("button", { name: "Delete Ejector", exact: true }).click();
+  await page.getByRole("dialog").getByText("Cancel").click();
+  await expect(latitude).toHaveValue("-35");
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
 });

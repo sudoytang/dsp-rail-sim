@@ -1,3 +1,5 @@
+import { OrbitSelector } from "./OrbitSelector";
+import type { Selection } from "../state/store";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { METERS_PER_AU } from "../simulation/constants";
@@ -43,7 +45,7 @@ export function AddLauncherDialog({ body, onClose }: { body: BodyParameters; onC
       <form onSubmit={apply}>
         <label className="field"><span>Name</span><input autoFocus value={name} onChange={(event) => setName(event.target.value)} /></label>
         <div className="field-pair"><NumberField label="Latitude" value={latitude} min={-90} max={90} step={0.1} suffix="°" onChange={setLatitude} /><NumberField label="Longitude" value={longitude} step={0.1} suffix="°" onChange={setLongitude} /></div>
-        <label className="field"><span>Target orbit</span><select value={target} onChange={(event) => setTarget(Number(event.target.value))}><option value={0}>None (0)</option>{config.clouds.map((cloud) => <option key={cloud.id} value={cloud.slot}>Orbit {cloud.slot} · {cloud.name}</option>)}</select></label>
+        <OrbitSelector value={target} onChange={setTarget} />
         <label className="toggle-row"><input type="checkbox" checked={autoOrbit} onChange={(event) => setAutoOrbit(event.target.checked)} /><span>Auto Orbit</span></label>
         <div className="dialog-actions"><button type="button" className="button secondary" onClick={onClose}>Cancel</button><button type="submit" className="button primary">Apply</button></div>
       </form>
@@ -119,7 +121,18 @@ function ObjectParametersForm({ kind, parent, onClose }: { kind: NewObjectKind; 
   );
 }
 
-export function ConfirmDeleteDialog({ name, detail, onCancel, onConfirm }: { name: string; detail?: string; onCancel: () => void; onConfirm: () => void }) {
+export function ConfirmDeleteDialog({ name, selection, onCancel, onConfirm }: {
+  name: string; selection: Selection; onCancel: () => void; onConfirm: () => void;
+}) {
+  const { bodies, clouds, launchers } = useAppStore(s => s.config);
+  const moons = bodies.filter(b => b.parentId === selection.id);
+  const hosts = new Set([selection.id, ...moons.map(b => b.id)]);
+  const slot = clouds.find(c => c.id === selection.id)?.slot;
+  const detail = selection.type === "body"
+    ? "Also removes " + moons.length + " satellites and " + launchers.filter(l => hosts.has(l.bodyId)).length + " Ejectors."
+    : selection.type === "cloud"
+      ? "Resets the target to None for " + launchers.filter(l => l.targetOrbitSlot === slot).length + " Ejectors."
+      : "This Ejector will be removed from calculation inputs.";
   return <ConfirmDialog title="Delete object" message={<>Delete <strong>{name}</strong>?</>} detail={detail} confirmLabel="Delete" danger onCancel={onCancel} onConfirm={onConfirm} />;
 }
 

@@ -17,7 +17,7 @@ export type Selection =
   | { type: "star"; id: "star" }
   | { type: "body" | "cloud" | "launcher"; id: string };
 
-export type CalcRunStatus = "queued" | "running" | "completed" | "failed" | "outdated";
+export type CalcRunStatus = "queued" | "running" | "completed" | "failed" | "cancelled" | "outdated";
 
 export interface CalcRunState {
   status: CalcRunStatus;

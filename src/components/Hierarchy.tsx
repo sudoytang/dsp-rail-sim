@@ -9,7 +9,6 @@ import { AddLauncherDialog, AddObjectDialog, ConfirmDeleteDialog } from "./Objec
 interface DeleteTarget {
   selection: Selection;
   name: string;
-  detail?: string;
 }
 
 export function Hierarchy({ onImport, onExport }: { onImport: () => void; onExport: () => void }) {
@@ -46,14 +45,13 @@ export function Hierarchy({ onImport, onExport }: { onImport: () => void; onExpo
       <IconAction label={`Delete ${body.name}`} danger onClick={() => setDeleting({
         selection: { type: "body", id: body.id },
         name: body.name,
-        detail: body.kind === "giant" ? "All satellites and their Ejectors will also be deleted." : "All Ejectors on this body will also be deleted.",
       })}><TrashIcon /></IconAction>
     </>
   );
 
   return (
     <aside className="panel hierarchy-panel">
-      <div className="panel-heading"><div><span className="eyebrow">SYSTEM</span><h2>Objects</h2></div>{editing && <span className="editing-badge">EDITING</span>}</div>
+      <div className="panel-heading"><div><span className="eyebrow">SYSTEM</span><h2>Objects</h2></div>{editing && <span className="editing-badge">MANAGE</span>}</div>
       <div className="tree" role="tree">
         <ObjectRow selected={selected({ type: "star", id: "star" })} onSelect={() => setSelection({ type: "star", id: "star" })} icon={<span className="object-icon star-icon" />} name={config.star.name} type="STAR" actions={editing && <IconAction label={`Add object to ${config.star.name}`} onClick={() => setAddDialog({ parent: null })}><AddCelestialIcon /></IconAction>} />
         <div className="tree-children">
@@ -88,10 +86,10 @@ export function Hierarchy({ onImport, onExport }: { onImport: () => void; onExpo
           })}
         </div>
       </div>
-      <div className="hierarchy-actions editor-actions"><button className="button secondary" onClick={onImport}>Import</button><button className={`button secondary edit-toggle ${editing ? "active" : ""}`} onClick={() => setEditing(!editing)}>{editing ? "Done" : "Edit"}</button><button className="button secondary" onClick={onExport}>Export</button></div>
+      <div className="hierarchy-actions editor-actions"><button className="button secondary" onClick={onImport}>Import</button><button className={`button secondary edit-toggle ${editing ? "active" : ""}`} onClick={() => setEditing(!editing)}>{editing ? "Done" : "Manage"}</button><button className="button secondary" onClick={onExport}>Export</button></div>
       {addDialog && <AddObjectDialog parent={addDialog.parent} initialKind={addDialog.initialKind} onClose={() => setAddDialog(null)} />}
       {launcherParent && <AddLauncherDialog body={launcherParent} onClose={() => setLauncherParent(null)} />}
-      {deleting && <ConfirmDeleteDialog name={deleting.name} detail={deleting.detail} onCancel={() => setDeleting(null)} onConfirm={() => { setSelection(deleting.selection); deleteSelected(); setDeleting(null); }} />}
+      {deleting && <ConfirmDeleteDialog name={deleting.name} selection={deleting.selection} onCancel={() => setDeleting(null)} onConfirm={() => { setSelection(deleting.selection); deleteSelected(); setDeleting(null); }} />}
     </aside>
   );
 }

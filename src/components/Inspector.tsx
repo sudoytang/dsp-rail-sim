@@ -3,17 +3,22 @@ import { bodyRadiusM, rockyBodies, starRadiusM } from "../simulation/config";
 import { useAppStore } from "../state/store";
 import { DistanceField, NumberField } from "./fields";
 import { bindScenario } from "../simulation/bindings";
+import { OrbitSelector } from "./OrbitSelector";
+import { AddLauncherDialog, AddObjectDialog, ConfirmDeleteDialog } from "./ObjectDialogs";
 import { PencilIcon } from "./icons";
 
 import { METERS_PER_AU } from "../simulation/constants";
 import { formatDuration } from "../format";
 
 export function Inspector({ openMap }: { openMap: () => void }) {
-  const [editingBody, setEditingBody] = useState(false);
+  const [editing, setEditing] = useState(false);
   const config = useAppStore((state) => state.config);
   const selection = useAppStore((state) => state.selection);
   const updateConfig = useAppStore((state) => state.updateConfig);
   const deleteSelected = useAppStore((state) => state.deleteSelected);
+  const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [undo, setUndo] = useState<{ after: typeof config; before: typeof config } | null>(null);
   const [bindingNote, setBindingNote] = useState("");
   const applyGroups = async (file?: File) => {
     if (!file) return;
@@ -30,14 +35,59 @@ export function Inspector({ openMap }: { openMap: () => void }) {
   const cloud = selection.type === "cloud" ? config.clouds.find((item) => item.id === selection.id) : null;
   const launcher = selection.type === "launcher" ? config.launchers.find((item) => item.id === selection.id) : null;
 
+  const peers = config.launchers.filter(l => l.bodyId === launcher?.bodyId && l.id !== launcher?.id);
+  const add = <button className="button secondary context-add" onClick={() => setAdding(true)}>
+    {body?.kind === "rocky" ? "+ Add Ejector" : body ? "+ Add satellite" : "+ Add system object"}
+  </button>;
+  const dialog = adding && (body?.kind === "rocky"
+    ? <AddLauncherDialog body={body} onClose={() => setAdding(false)} />
+    : <AddObjectDialog parent={body ?? null} onClose={() => setAdding(false)} />);
   const bodyType = !body ? "" : body.parentId ? "SATELLITE" : body.kind === "rocky" ? "TERRESTRIAL PLANET" : "GIANT PLANET";
-  if (body && !editingBody) {
+  const editButton = <button className="button secondary small-button" onClick={() => setEditing(true)}>Edit</button>;
+  if (!editing && !body) {
+    const target = config.clouds.find(c => c.slot === launcher?.targetOrbitSlot);
+    return <section className="inspector-section planet-info">
+      <div className="section-title window-title">
+        <div><span className="eyebrow">{launcher ? "EM-RAIL EJECTOR" : cloud ? "DYSON SWARM ORBIT · " + cloud.slot : "STAR"}</span>
+          <h2>{(launcher ?? cloud ?? config.star).name}</h2></div>
+        {editButton}
+      </div>
+      {launcher ? <>
+        <div className="planet-periods">
+          <div>Latitude<strong>{launcher.latitudeDeg}°</strong></div>
+          <div>Longitude<strong>{launcher.longitudeDeg}°</strong></div>
+        </div>
+        <dl>
+          <dt>Terrestrial body</dt><dd>{config.bodies.find(b => b.id === launcher.bodyId)?.name}</dd>
+          <dt>Target orbit</dt><dd>{target ? "Orbit " + target.slot + " · " + target.name : "None"}</dd>
+          <dt>Auto Orbit</dt><dd>{launcher.autoOrbit ? "On" : "Off"}</dd>
+        </dl>
+        {!target && !launcher.autoOrbit && <p className="field-note">Choose a target or enable Auto Orbit in Edit.</p>}
+        {!!config.clouds.length && <button className="button atlas-open" onClick={openMap}>Surface availability map</button>}
+      </> : cloud ? <>
+        <div className="planet-periods">
+          <div>Orbit radius<strong>{+(cloud.radiusM / METERS_PER_AU).toFixed(6)} AU</strong></div>
+          <div>Inclination<strong>{cloud.inclinationDeg}°</strong></div>
+        </div>
+        <dl><dt>Longitude of AN</dt><dd>{cloud.ascendingNodeDeg}°</dd>
+          <dt>Assigned Ejectors</dt><dd>{config.launchers.filter(l => l.targetOrbitSlot === cloud.slot).length}</dd>
+          <dt>Display color</dt><dd style={{ color: cloud.color }}>{cloud.color}</dd></dl>
+      </> : <>
+        <dl><dt>Actual radius</dt><dd>{starRadiusM(config)} m</dd>
+          <dt>Planets</dt><dd>{config.bodies.filter(b => !b.parentId).length}</dd>
+          <dt>Swarm orbits</dt><dd>{config.clouds.length} / 20</dd>
+          <dt>Ejectors</dt><dd>{config.launchers.length}</dd></dl>
+        {add}{dialog}
+      </>}
+    </section>;
+  }
+  if (body && !editing) {
     const parent = body.parentId ? config.bodies.find(b => b.id === body.parentId)?.name : config.star.name;
     const { orbit } = body;
     return <section className="inspector-section planet-info">
       <div className="section-title window-title">
         <div><span className="eyebrow">{bodyType}</span><h2>{body.name}</h2></div>
-        <button className="button secondary small-button" onClick={() => setEditingBody(true)}>Edit</button>
+        {editButton}
       </div>
       <div className="planet-periods">
         <div>Orbital period<strong>{formatDuration(orbit.periodSeconds)}</strong></div>
@@ -56,6 +106,7 @@ export function Inspector({ openMap }: { openMap: () => void }) {
           <dt>Satellites</dt><dd>{config.bodies.filter(b => b.parentId === body.id).length}</dd>
         </>}
       </dl>
+      {add}{dialog}
       {body.kind === "rocky" && <>
         <button className="button atlas-open" disabled={!config.clouds.length} onClick={openMap}>Surface availability map</button>
         {!config.clouds.length && <p className="field-note">Add a Dyson Swarm orbit to calculate a map.</p>}
@@ -65,9 +116,14 @@ export function Inspector({ openMap }: { openMap: () => void }) {
 
   return (
     <section className="inspector-section">
+      <div className="save-note">Auto-save · Enter or leave a number to apply · Esc to revert</div>
+      <button className="button secondary small-button planet-done" onClick={() => setEditing(false)}>Done</button>
+      {deleting && <ConfirmDeleteDialog name={(body ?? cloud ?? launcher)!.name} selection={selection}
+        onCancel={() => setDeleting(false)} onConfirm={deleteSelected} />}
       {selection.type === "star" && (
         <>
           <SectionTitle eyebrow="STAR" title={config.star.name} onRename={(name) => updateConfig((draft) => { draft.star.name = name; })} />
+          {add}{dialog}
           <NumberField label="Radius coefficient" value={config.star.radiusScale} min={0.01} step={0.1} onChange={(value) => updateConfig((draft) => { draft.star.radiusScale = value; })} />
           {config.epochTick !== undefined && <NumberField label="DSP epoch tick" value={config.epochTick} min={0} step={1}
             onChange={v => updateConfig(d => { d.epochTick = Math.max(0, Math.round(v)); })} />}
@@ -82,7 +138,6 @@ export function Inspector({ openMap }: { openMap: () => void }) {
 
       {body && (
         <>
-          <button className="button secondary small-button planet-done" onClick={() => setEditingBody(false)}>Done</button>
           <SectionTitle eyebrow={bodyType} title={body.name} onRename={(name) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.name = name; })} />
           <div className="field-pair">
             <NumberField label="Fixed radius" value={bodyRadiusM(body)} suffix="m" disabled onChange={() => undefined} />
@@ -107,7 +162,7 @@ export function Inspector({ openMap }: { openMap: () => void }) {
           <NumberField label="Tilt azimuth" value={body.tiltAzimuthDeg ?? 0} suffix="°" step={0.1} onChange={(value) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.tiltAzimuthDeg = value; })} />}
           <label className="toggle-row"><input type="checkbox" checked={body.retrogradeRotation ?? false} onChange={(event) => updateConfig((draft) => { const item = draft.bodies.find((candidate) => candidate.id === body.id); if (item) item.retrogradeRotation = event.target.checked; })} /><span>Reverse rotation</span></label>
           <p className="field-note">{config.epochTick !== undefined ? "DSP globe coordinates · east and north positive. Moon orbits use their parent’s orbital frame." : "Legacy calibrated frame · initial spin phase 0°."}</p>
-          <button className="button danger" onClick={deleteSelected}>Delete {body.parentId ? "satellite" : "body"}</button>
+          <button className="button danger" onClick={() => setDeleting(true)}>Delete {body.parentId ? "satellite" : "body"}</button>
         </>
       )}
 
@@ -121,7 +176,7 @@ export function Inspector({ openMap }: { openMap: () => void }) {
           </div>
           <label className="field"><span>Display color</span><input className="color-input" type="color" value={cloud.color} onChange={(event) => updateConfig((draft) => { const item = draft.clouds.find((candidate) => candidate.id === cloud.id); if (item) item.color = event.target.value; })} /></label>
           <p className="field-note">Dyson Swarm orbits are circular and centered on the star.</p>
-          <button className="button danger" onClick={deleteSelected}>Delete Dyson Swarm orbit</button>
+          <button className="button danger" onClick={() => setDeleting(true)}>Delete Dyson Swarm orbit</button>
         </>
       )}
 
@@ -134,15 +189,24 @@ export function Inspector({ openMap }: { openMap: () => void }) {
             <NumberField label="Longitude" value={launcher.longitudeDeg} step={0.1} suffix="°" onChange={(value) => updateConfig((draft) => { const item = draft.launchers.find((candidate) => candidate.id === launcher.id); if (item) item.longitudeDeg = value; })} />
           </div>
           <label className="toggle-row"><input type="checkbox" checked={launcher.autoOrbit} onChange={(event) => updateConfig((draft) => { const item = draft.launchers.find((candidate) => candidate.id === launcher.id); if (item) item.autoOrbit = event.target.checked; })} /><span>Auto Orbit</span></label>
-          <div className="target-heading"><span>Target orbit</span><small>{launcher.targetOrbitSlot === 0 ? "None" : `Slot ${launcher.targetOrbitSlot}`}</small></div>
-          <div className="orbit-matrix">{Array.from({ length: 20 }, (_, index) => index + 1).map((slot) => {
-            const cloud = config.clouds.find((item) => item.slot === slot);
-            return <button key={slot} className={`orbit-slot ${launcher.targetOrbitSlot === slot ? "selected" : ""}`} disabled={!cloud} title={cloud ? `Orbit ${slot} · ${cloud.name}` : `Orbit ${slot} · not configured`} onClick={() => updateConfig((draft) => { const item = draft.launchers.find((candidate) => candidate.id === launcher.id); if (item) item.targetOrbitSlot = slot; })}>{slot}</button>;
-          })}</div>
-          <button className={`orbit-none ${launcher.targetOrbitSlot === 0 ? "selected" : ""}`} onClick={() => updateConfig((draft) => { const item = draft.launchers.find((candidate) => candidate.id === launcher.id); if (item) item.targetOrbitSlot = 0; })}>None (0)</button>
-          <button className="button secondary apply-body-button" onClick={() => updateConfig((draft) => { for (const item of draft.launchers) if (item.bodyId === launcher.bodyId) { item.targetOrbitSlot = launcher.targetOrbitSlot; item.autoOrbit = launcher.autoOrbit; } })}>Apply target to all Ejectors on {config.bodies.find((body) => body.id === launcher.bodyId)?.name ?? "this body"}</button>
+          <OrbitSelector value={launcher.targetOrbitSlot} onChange={slot => updateConfig(draft => {
+            draft.launchers.find(l => l.id === launcher.id)!.targetOrbitSlot = slot;
+          })} />
+          {peers.length > 0 && <button className="button secondary apply-body-button" onClick={() => {
+            updateConfig(draft => {
+              for (const item of draft.launchers) if (item.bodyId === launcher.bodyId) {
+                item.targetOrbitSlot = launcher.targetOrbitSlot;
+                item.autoOrbit = launcher.autoOrbit;
+              }
+            });
+            setUndo({ before: config, after: useAppStore.getState().config });
+          }}>Apply target &amp; Auto Orbit to {peers.length} other Ejector{peers.length === 1 ? "" : "s"} on {config.bodies.find(b => b.id === launcher.bodyId)?.name}</button>}
+          {undo?.after === config && <div className="feedback" role="status">Updated {peers.length} · <button onClick={() => {
+            updateConfig(d => { d.launchers = undo.before.launchers; });
+            setUndo(null);
+          }}>Undo</button></div>}
           <div className="rule-card"><span>Launch envelope</span><strong>5°–60°</strong><small>Target and Auto Orbit are independent. Auto search uses the game's 0.5 s tick and orbit slot order.</small></div>
-          <button className="button danger" onClick={deleteSelected}>Delete Ejector</button>
+          <button className="button danger" onClick={() => setDeleting(true)}>Delete Ejector</button>
         </>
       )}
     </section>

@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 // A single draw call per belt. Local XY is the orbit plane, Z is its thickness.
 export function swarm(radius: number, p: THREE.Vector3Like, q: THREE.Vector3Like, color: string, slot: number) {
-  const count = 1700;
+  const count = 950;
   const geometry = new THREE.BufferGeometry();
   const xyz = new Float32Array(count * 3);
   let seed = slot * 173 + 19;

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-const duration = 3;
-const interval = 1.5;
+const duration = 1.5;
+const interval = 0.75;
 const samples = 24;
 const capacity = 4;
 type Path = { start: THREE.Vector3; end: THREE.Vector3; color: string };

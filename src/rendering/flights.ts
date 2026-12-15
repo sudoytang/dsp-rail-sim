@@ -2,7 +2,8 @@ import * as THREE from "three";
 
 const duration = 1.5;
 const interval = 0.75;
-const samples = 24;
+const samples = 48;
+const trailFraction = 0.12;
 const capacity = 4;
 type Path = { start: THREE.Vector3; end: THREE.Vector3; color: string };
 
@@ -26,7 +27,7 @@ export class Flights {
         hue = tint;
         power = strength;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-        gl_PointSize = pixelRatio * (3. + 4. * power);
+        gl_PointSize = pixelRatio * (3.8 + 3.2 * power);
       }`,
     fragmentShader: `
       varying vec3 hue;
@@ -36,13 +37,17 @@ export class Flights {
         vec2 p = gl_PointCoord - .5;
         float d = dot(p,p);
         float core = exp(-75. * d);
-        gl_FragColor = vec4(mix(hue, vec3(1.), .55 * core), gain * power * (core + .15 * exp(-18. * d)));
+        gl_FragColor = vec4(mix(hue, vec3(1.), .68 * core * power), gain * power * (core + .15 * exp(-18. * d)));
         #include <colorspace_fragment>
       }`
   }));
 
   constructor() {
-    const strength = Float32Array.from({ length: capacity * samples }, (_, i) => Math.exp(-(i % samples) / 6));
+    const strength = Float32Array.from({ length: capacity * samples }, (_, i) => {
+      const u = (i % samples) / (samples - 1);
+      // A bright leading spark followed by a narrow, orbit-colored afterglow.
+      return .4 * Math.exp(-18 * u) + .6 * (1 - u) ** 1.6;
+    });
     this.points.geometry.setAttribute("strength", new THREE.BufferAttribute(strength, 1));
     this.points.geometry.setAttribute("position", this.positions);
     this.points.geometry.setAttribute("tint", this.colors);
@@ -68,7 +73,7 @@ export class Flights {
     for (const { start, end, tint, born } of this.packets) {
       const progress = (now - born) / duration;
       for (let i = 0; i < samples; i++) {
-        const t = progress - i * .0025;
+        const t = progress - trailFraction * i / (samples - 1);
         if (t < 0) break;
         this.positions.setXYZ(index, start.x + (end.x - start.x) * t,
           start.y + (end.y - start.y) * t, start.z + (end.z - start.z) * t);

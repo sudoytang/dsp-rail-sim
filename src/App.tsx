@@ -39,7 +39,7 @@ export default function App() {
 
   const resizeSidebar = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!resizeStart.current) return;
-    const maximum = Math.max(220, Math.min(460, window.innerWidth - 540));
+    const maximum = Math.max(220, Math.min(460, window.innerWidth - 680));
     setSidebarWidth(Math.max(190, Math.min(maximum, resizeStart.current.width + event.clientX - resizeStart.current.x)));
   };
 
@@ -101,7 +101,7 @@ export default function App() {
       {error && <div className="error-banner" role="alert"><span>{error}</span><button onClick={() => setError(null)} aria-label="Dismiss error">×</button></div>}
       <main className="workspace" style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
         <Hierarchy onImport={() => fileRef.current?.click()} onExport={() => downloadConfig(config, exportUnit)} />
-        <div className="sidebar-resizer" role="separator" aria-label="Resize object panel" aria-orientation="vertical" aria-valuemin={190} aria-valuemax={460} aria-valuenow={sidebarWidth} tabIndex={0} style={{ left: sidebarWidth }} onPointerDown={startResize} onPointerMove={resizeSidebar} onPointerUp={finishResize} onPointerCancel={finishResize} onKeyDown={(event) => {
+        <div className="sidebar-resizer" role="separator" aria-label="Resize object panel" aria-orientation="vertical" aria-valuemin={190} aria-valuemax={460} aria-valuenow={sidebarWidth} tabIndex={0} onPointerDown={startResize} onPointerMove={resizeSidebar} onPointerUp={finishResize} onPointerCancel={finishResize} onKeyDown={(event) => {
           if (event.key === "ArrowLeft") setSidebarWidth((width) => Math.max(190, width - 10));
           if (event.key === "ArrowRight") setSidebarWidth((width) => Math.min(460, width + 10));
         }} />

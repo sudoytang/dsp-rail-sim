@@ -74,6 +74,8 @@ export function SystemScene() {
       if (width === 0 || height === 0) return;
       renderer.setSize(width, height);
       camera.aspect = width / height;
+      // Preserve horizontal framing when the side panels leave a portrait viewport.
+      camera.zoom = Math.min(1, camera.aspect / 1.12);
       camera.updateProjectionMatrix();
       if (worldRef.current) updateLineResolution(worldRef.current, width, height);
     };
@@ -160,7 +162,7 @@ export function SystemScene() {
           else if (belt) pos.set(1, 0, 0).multiplyScalar(belt.plane.userData.radius).applyQuaternion(belt.plane.quaternion);
           else continue;
           pos.project(camera);
-          tag.hidden = Math.abs(pos.z) > 1;
+          tag.hidden = Math.abs(pos.z) > 1 || Math.abs(pos.x) > 1 || Math.abs(pos.y) > 1;
           tag.style.left = (1 + pos.x) * 50 + "%";
           tag.style.top = (1 - pos.y) * 50 + "%";
         }
@@ -206,7 +208,7 @@ export function SystemScene() {
       </div>}
       <div className="scene-topline"><span className="live-pill"><i /> LIVE ORBITAL VIEW</span><button className="scale-mode" aria-pressed={labels} onClick={() => setLabels(!labels)}>Labels</button><button className="scale-mode" aria-pressed={physical} onClick={() => setPhysical(v => !v)}
           title="Switch between schematic and true distances. Markers are illustrative.">{physical ? "True scale" : "Compressed"} ⇄</button></div>
-      <div className="scene-help">Drag to orbit · Scroll to zoom · Click an object to inspect</div>
+      <div className="scene-help">Drag to orbit · Scroll to zoom · Click to select</div>
     </div>
   );
 }

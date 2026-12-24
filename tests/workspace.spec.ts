@@ -83,3 +83,50 @@ test("seed preview is cancellable and repeated seeds keep separate plans", async
   }
   await expect(page.locator(".saved-galaxy")).toHaveCount(2);
 });
+
+for (const giant of [false, true]) {
+  test("guide from a blank star to launch on " + (giant ? "a satellite" : "a planet"), async ({ page }) => {
+    if (giant) await page.setViewportSize({ width: 390, height: 820 });
+    await page.goto("/");
+    await page.getByText("Create empty").click();
+    const guide = page.locator(".launch-guide");
+    const dialog = page.getByRole("dialog");
+    const apply = () => dialog.getByText("Apply", { exact: true }).click();
+    await guide.getByText("Add a planet").click();
+    if (giant) await dialog.getByLabel("Object type").selectOption("giant");
+    await apply();
+    if (giant) {
+      await guide.getByText("Add a rocky satellite").click();
+      await apply();
+    }
+    await guide.getByText("Add a swarm orbit").click();
+    await apply();
+    await guide.getByText("Add Ejector").click();
+    await dialog.getByLabel("Auto Orbit").check();
+    await apply();
+    await guide.getByText("Start simulation").click();
+    await expect(page.getByLabel("Pause simulation")).toBeVisible();
+    await page.reload();
+    await expect(page.locator(".launcher-row")).toHaveCount(1);
+  });
+}
+
+test("a quota error aborts migration and a retry restores the original", async ({ page }) => {
+  await page.addInitScript(config => {
+    if (sessionStorage.getItem("retry")) return;
+    sessionStorage.setItem("retry", "1");
+    localStorage.setItem("dsp-rail-sim-config", JSON.stringify(config));
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function(value, key) {
+      if (key === "migrated") throw new DOMException("No space", "QuotaExceededError");
+      return add.call(this, value, key);
+    };
+  }, createBlankConfig());
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("QuotaExceededError");
+  await page.getByText("Retry", { exact: true }).click();
+  await expect(page.locator(".tree-row")).toHaveCount(1);
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await page.getByText("Continue").click();
+  await expect(page.locator(".saved-galaxy")).toHaveCount(1);
+});

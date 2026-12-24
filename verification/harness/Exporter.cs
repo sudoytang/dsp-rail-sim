@@ -111,7 +111,7 @@ namespace EjectorHarness
 
         private static Vec3Dto V(VectorLF3 v) => new Vec3Dto { x = v.x, y = v.y, z = v.z };
 
-        private static BodyDto Body(PlanetData p, AstroData[] astros)
+        internal static BodyDto Body(PlanetData p, AstroData[] astros)
         {
             return new BodyDto
             {

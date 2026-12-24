@@ -62,3 +62,24 @@ test("browse 64 stars with repeated local IDs and reopen the active plan", async
   await page.reload();
   await expect(page.locator(".tree-row")).toContainText("Sun 63");
 });
+
+test("seed preview is cancellable and repeated seeds keep separate plans", async ({ page }) => {
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.goto("/");
+  for (const choice of ["Cancel", "Create galaxy", "Create galaxy"]) {
+    await button("Generate from seed").click();
+    await page.getByLabel("Galaxy seed").fill("12345678");
+    await button("Preview").click();
+    await expect(page.getByLabel("Starting system").locator("option")).toHaveCount(64);
+    await button(choice).click();
+    if (choice === "Cancel") {
+      await expect(page.locator(".saved-galaxy")).toHaveCount(0);
+      continue;
+    }
+    await expect(page.locator(".tree-row").first()).toContainText("AngelStern");
+    await expect(page.locator(".cloud-tile:not([disabled])")).toHaveCount(0);
+    await button("Reset").click();
+    await button("Continue").click();
+  }
+  await expect(page.locator(".saved-galaxy")).toHaveCount(2);
+});

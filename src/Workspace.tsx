@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import App from "./App";
+import { SeedDialog } from "./components/SeedDialog";
 import { createBlankConfig, createDspConfig } from "./simulation/config";
 import { createGalaxy, type Galaxy } from "./simulation/galaxy";
 import { parseConfig } from "./simulation/io";
@@ -15,6 +16,7 @@ export function Workspace() {
   const [session, setSession] = useState<Session | null>(null);
   const [recent, setRecent] = useState<Galaxy[]>([]);
   const [busy, setBusy] = useState(true);
+  const [seedOpen, setSeedOpen] = useState(false);
   const [problem, setProblem] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const lock = useRef(false);
@@ -84,10 +86,22 @@ export function Workspace() {
           {!busy && <>
             <p>{library ? "Plans stay in this browser. Export a copy before clearing site data." : backup}</p>
             <div className="choices">
-              <button className="button primary" onClick={() => void run(() => create("manual", createBlankConfig()))}>Create empty</button>
+              {library && <button className="button primary" onClick={() => setSeedOpen(true)}>Generate from seed</button>}
+              <button className="button secondary" onClick={() => void run(() => create("manual", createBlankConfig()))}>Create empty</button>
               <button className="button secondary" onClick={() => void run(() => create("demo", createDspConfig()))}>Explore demo</button>
               <button className="button secondary" onClick={pick}>Import JSON</button>
             </div>
+            {seedOpen && library && <SeedDialog close={() => setSeedOpen(false)} accept={({ seed, starCount, algorithm }, systems, index) => {
+              setSeedOpen(false);
+              void run(async () => {
+                const galaxy = createGalaxy("seed", systems, { generation: { seed, starCount, algorithm } });
+                galaxy.active = galaxy.stars[index].id;
+                const configs = systems.map(s => s.config);
+                await library.create(galaxy, configs);
+                const config = configs[index];
+                setSession({ galaxy, baseline: config, config, jobs: [], reports: {}, maps: [] });
+              });
+            }} />}
             <p>Select multiple simulator JSON files with the same epoch to group stars in one galaxy.</p>
             {!!recent.length && <h2>Saved galaxies</h2>}
             {recent.map(g => <div className="saved-galaxy" key={g.id}>
@@ -95,7 +109,7 @@ export function Workspace() {
                 const next = await library!.load(g);
                 await library!.select(g);
                 setSession(next);
-              })}>{g.stars.find(s => s.id === g.active)?.name} · {g.source} · {g.id.slice(0, 6)}</button>
+              })}>{g.stars.find(s => s.id === g.active)?.name} · {g.generation?.seed ?? g.source} · {g.id.slice(0, 6)}</button>
               <button className="button text-button" onClick={() => {
                 if (confirm("Delete this galaxy, its plans, maps and reports permanently?")) void run(async () => {
                   await library!.remove(g.id);

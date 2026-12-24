@@ -183,3 +183,8 @@ export function createDefaultConfig(): SimulationConfig {
     ],
   };
 }
+
+export function createBlankConfig(): SimulationConfig {
+  return { version: 3, epochTick: 0, star: { id: "star", kind: "star", name: "Alpha", radiusScale: 1 },
+    bodies: [], clouds: [], launchers: [] };
+}

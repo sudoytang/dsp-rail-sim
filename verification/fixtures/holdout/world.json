@@ -1,0 +1,86 @@
+{
+  "version": 3,
+  "epochTick": 61,
+  "star": {
+    "id": "star",
+    "kind": "star",
+    "name": "Gamma Vulpeculae",
+    "radiusScale": 0.9342020153999329
+  },
+  "bodies": [
+    {
+      "id": "body-101",
+      "name": "Gamma Vulpeculae I",
+      "kind": "rocky",
+      "surfaceRadiusM": 200.0,
+      "parentId": null,
+      "axialTiltDeg": -16.05736541748047,
+      "rotationPhaseDeg": 282.78271484375,
+      "rotationPeriodSeconds": 389.27791434874047,
+      "retrogradeRotation": false,
+      "orbit": {
+        "radiusM": 16585.776805877686,
+        "periodSeconds": 1407.9735070178922,
+        "initialPhaseDeg": 93.36127471923828,
+        "inclinationDeg": -7.834417343139648,
+        "ascendingNodeDeg": 23.675495147705078
+      }
+    },
+    {
+      "id": "body-102",
+      "name": "Gamma Vulpeculae II",
+      "kind": "rocky",
+      "surfaceRadiusM": 200.0,
+      "parentId": null,
+      "axialTiltDeg": 0.09472713619470596,
+      "rotationPhaseDeg": 51.425662994384766,
+      "rotationPeriodSeconds": 3177.6701829498456,
+      "retrogradeRotation": false,
+      "orbit": {
+        "radiusM": 28537.24479675293,
+        "periodSeconds": 3177.6701829498456,
+        "initialPhaseDeg": 298.8090515136719,
+        "inclinationDeg": -1.0568900108337402,
+        "ascendingNodeDeg": 321.6446228027344
+      }
+    },
+    {
+      "id": "body-103",
+      "name": "Gamma Vulpeculae III",
+      "kind": "giant",
+      "surfaceRadiusM": 800.0,
+      "parentId": null,
+      "axialTiltDeg": -4.761192798614502,
+      "rotationPhaseDeg": 228.08741760253906,
+      "rotationPeriodSeconds": 144.34806491326788,
+      "retrogradeRotation": false,
+      "orbit": {
+        "radiusM": 39726.63164138794,
+        "periodSeconds": 5219.313371785178,
+        "initialPhaseDeg": 278.6737365722656,
+        "inclinationDeg": -6.691056251525879,
+        "ascendingNodeDeg": 270.3506774902344
+      }
+    },
+    {
+      "id": "body-104",
+      "name": "Gamma Vulpeculae IV",
+      "kind": "rocky",
+      "surfaceRadiusM": 200.0,
+      "parentId": "body-103",
+      "axialTiltDeg": 10.772112846374512,
+      "rotationPhaseDeg": 213.92449951171875,
+      "rotationPeriodSeconds": 438.7091456524495,
+      "retrogradeRotation": false,
+      "orbit": {
+        "radiusM": 2610.887289047241,
+        "periodSeconds": 1006.79477935281,
+        "initialPhaseDeg": 236.4069366455078,
+        "inclinationDeg": -6.12926721572876,
+        "ascendingNodeDeg": 94.1026840209961
+      }
+    }
+  ],
+  "clouds": [],
+  "launchers": []
+}

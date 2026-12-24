@@ -44,3 +44,21 @@ test("migrates once and preserves the old data", async ({ page }) => {
   await page.getByText("Continue").click();
   await expect(page.locator(".saved-galaxy")).toHaveCount(1);
 });
+
+test("browse 64 stars with repeated local IDs and reopen the active plan", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.goto("/");
+  await expect(page.getByText("Create empty")).toBeVisible();
+  await page.locator("input[type=file]").setInputFiles(Array.from({ length: 64 }, (_, i) => {
+    const config = createBlankConfig();
+    config.star.name = "Sun " + i;
+    return { name: i + ".json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(config)) };
+  }));
+  await page.getByText("\u2190 Galaxy").click();
+  await expect(page.locator(".star-list button")).toHaveCount(64);
+  await page.getByLabel("Find star").fill("system-63");
+  await page.locator(".star-list button").click();
+  await expect(page.locator(".tree-row")).toContainText("Sun 63");
+  await page.reload();
+  await expect(page.locator(".tree-row")).toContainText("Sun 63");
+});

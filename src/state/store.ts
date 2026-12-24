@@ -55,12 +55,14 @@ interface AppState {
   deleteSelected: () => void;
 }
 
-export function physics(config: SimulationConfig) {
-  return JSON.stringify(config, (key, value) => key === "color" || key === "name" ? undefined : value);
-}
+import { physics } from "../simulation/dependencies";
+export { physics };
 
-function matches(report: CalcReport | undefined, config: SimulationConfig) {
-  return report?.world && report.engineVersion === "dsp-1" && physics(report.world) === physics(config);
+function matches(report: CalcReport | undefined, config: SimulationConfig, job: CalcJob) {
+  const ids = job.entries.map(e => e.launcherId);
+  return ids.length && report?.world && report.engineVersion === "dsp-1" &&
+    report.launchers.length === ids.length && ids.every(id => report.launchers.some(l => l.launcherId === id)) &&
+    physics(report.world, ids) === physics(config, ids);
 }
 
 export function hydrate({ config, jobs, reports, galaxy }: Session) {
@@ -69,7 +71,7 @@ export function hydrate({ config, jobs, reports, galaxy }: Session) {
     config, calcJobs: jobs, reports, visibilities: {}, currentTimeSeconds: 0, playbackSpeed: 30,
     playing: galaxy.source === "demo", error: null,
     selection: first ? { type: "launcher", id: first.id } : { type: "star", id: "star" },
-    calcRuns: Object.fromEntries(jobs.map(job => [job.id, matches(reports[job.id], config)
+    calcRuns: Object.fromEntries(jobs.map(job => [job.id, matches(reports[job.id], config, job)
       ? { status: "completed", progress: 1 } : { status: "outdated", progress: 0 }])),
   });
 }
@@ -115,8 +117,20 @@ export const useAppStore = create<AppState>((set, get) => ({
   updateConfig: (recipe) => {
     const config = structuredClone(get().config);
     recipe(config);
-    if (physics(config) === physics(get().config)) set({ config });
-    else set({ config, calcRuns: markRunsOutdated(get().calcRuns), visibilities: {}, error: null });
+    const previous = get();
+    if (JSON.stringify(config) === JSON.stringify(previous.config)) return;
+    if (physics(config) === physics(previous.config)) return set({ config });
+    const calcRuns = { ...previous.calcRuns };
+    for (const job of previous.calcJobs) {
+      const ids = job.entries.map(e => e.launcherId);
+      if (physics(config, ids) !== physics(previous.config, ids)) {
+        calcRuns[job.id] = matches(previous.reports[job.id], config, job)
+          ? { status: "completed", progress: 1 } : { status: "outdated", progress: 0 };
+      }
+    }
+    const visibilities = Object.fromEntries(Object.entries(previous.visibilities)
+      .filter(([id]) => physics(config, [id]) === physics(previous.config, [id])));
+    set({ config, calcRuns, visibilities, error: null });
   },
   addBody: (body) => {
     get().updateConfig((config) => { config.bodies.push(body); });

@@ -165,6 +165,8 @@ function loadMaps(saved: ReturnType<typeof saveMap>[]): MapRun[] {
         sites.forEach((s, i) => { s.ratio = values[2*i]; s.drift = values[2*i+1]; });
         run.result = { sites };
       }
+      // Older maps included the star radius and version in their comparison key.
+      if (run.basis && JSON.parse(run.basis).version === 3) run.basis = physics(JSON.parse(run.basis));
       if ("sites" in run.result && Array.isArray(run.result.sites) && run.result.sites.length)
         runs.push({ ...run, frequency: run.frequency ?? (precise ? 60 : 4) });
     }

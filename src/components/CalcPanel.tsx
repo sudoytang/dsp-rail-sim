@@ -4,7 +4,7 @@ import { activitySegments } from "../activity";
 import { formatDuration, formatPercent } from "../format";
 import type { CalcJob, CalcReport } from "../simulation/types";
 import type { WorkerResponse } from "../simulation/workerMessages";
-import { physics, useAppStore } from "../state/store";
+import { useAppStore } from "../state/store";
 import type { CalcRunState } from "../state/store";
 import { Comparison } from "./Comparison";
 import { AtlasRuns } from "./Atlas";
@@ -41,7 +41,6 @@ export function CalcPanel({ atlasOpen, setAtlasOpen, showCalc }: {
   const [pendingDelete, setPendingDelete] = useState<CalcJob | null>(null);
   const [workerTick, setWorkerTick] = useState(0);
   const activeId = useRef<string | null>(null);
-  const basis = physics(config);
   const workerRef = useRef<Worker | null>(null);
 
   useEffect(() => {
@@ -54,7 +53,7 @@ export function CalcPanel({ atlasOpen, setAtlasOpen, showCalc }: {
     setCalcRun(queued.id, { status: "running", progress: 0 });
     worker.postMessage({ type: "start", config, job: queued });
     worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
-      if (workerRef.current !== worker) return;
+      if (workerRef.current !== worker || useAppStore.getState().calcRuns[queued.id]?.status !== "running") return;
       const message = event.data;
       if (message.type === "progress") setCalcRun(queued.id, { status: "running", progress: message.progress });
       if (message.type === "complete") {
@@ -75,7 +74,7 @@ export function CalcPanel({ atlasOpen, setAtlasOpen, showCalc }: {
       }
     };
     worker.onerror = (event) => {
-      if (workerRef.current !== worker) return;
+      if (workerRef.current !== worker || useAppStore.getState().calcRuns[queued.id]?.status !== "running") return;
       setCalcRun(queued.id, { status: "failed", progress: 0, error: event.message });
       setError(event.message);
       worker.terminate();
@@ -87,13 +86,12 @@ export function CalcPanel({ atlasOpen, setAtlasOpen, showCalc }: {
 
   useEffect(() => {
     const id = activeId.current;
-    if (!id) return;
+    if (!id || useAppStore.getState().calcRuns[id]?.status === "running") return;
     workerRef.current?.terminate();
     workerRef.current = null;
     activeId.current = null;
-    setCalcRun(id, { status: "outdated", progress: 0 });
     setWorkerTick((tick) => tick + 1);
-  }, [basis, setCalcRun]);
+  }, [runs]);
 
   useEffect(() => () => {
     workerRef.current?.terminate();

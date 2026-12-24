@@ -1,3 +1,4 @@
+import { machineIds } from "./dependencies";
 import { compileAim } from "./compiledAim";
 import { systemState } from "./astronomy";
 import { gameTick, GAME_TICKS_PER_SECOND, SEARCH_TICK_SECONDS } from "./constants";
@@ -54,13 +55,9 @@ export class LaunchSimulation {
     this.lastSystem = system;
     this.lastSystemTime = startSeconds;
     const included = launcherIds ? new Set(launcherIds) : null;
-    const nextId = new Map<string, number>();
-    for (const launcher of config.launchers) {
-      if (launcher.gameId) nextId.set(launcher.bodyId, Math.max(nextId.get(launcher.bodyId) ?? 0, launcher.gameId));
-    }
-    for (const launcher of config.launchers) {
-      const id = launcher.gameId ?? (nextId.get(launcher.bodyId) ?? 0) + 1;
-      nextId.set(launcher.bodyId, Math.max(id, nextId.get(launcher.bodyId) ?? 0));
+    const ids = machineIds(config);
+    for (const [index, launcher] of config.launchers.entries()) {
+      const id = ids[index];
       if (included && !included.has(launcher.id)) continue;
       this.launchers.set(launcher.id, launcher);
       this.machines.push({ launcher, id, evaluate: compileAim(config, launcher) });

@@ -54,6 +54,7 @@ export function CalcPanel({ atlasOpen, setAtlasOpen, showCalc }: {
     setCalcRun(queued.id, { status: "running", progress: 0 });
     worker.postMessage({ type: "start", config, job: queued });
     worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
+      if (workerRef.current !== worker) return;
       const message = event.data;
       if (message.type === "progress") setCalcRun(queued.id, { status: "running", progress: message.progress });
       if (message.type === "complete") {
@@ -74,6 +75,7 @@ export function CalcPanel({ atlasOpen, setAtlasOpen, showCalc }: {
       }
     };
     worker.onerror = (event) => {
+      if (workerRef.current !== worker) return;
       setCalcRun(queued.id, { status: "failed", progress: 0, error: event.message });
       setError(event.message);
       worker.terminate();

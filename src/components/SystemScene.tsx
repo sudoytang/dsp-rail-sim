@@ -140,7 +140,7 @@ export function SystemScene() {
         }
         const system = systemState(currentConfig, timeRef.current);
         const visibilityNeedsRefresh = state.playing || Object.keys(latestVisibilities).length === 0 || Math.abs(timeRef.current - lastVisibilityTime) > 1e-6;
-        if (visibilityNeedsRefresh && now - lastVisibility > VISIBILITY_REFRESH_MS) {
+        if (currentConfig.launchers.length && visibilityNeedsRefresh && now - lastVisibility > VISIBILITY_REFRESH_MS) {
           try {
             let fleet = fleetRef.current;
             if (!fleet || fleet.config !== currentConfig) {

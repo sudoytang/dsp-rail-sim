@@ -421,3 +421,21 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+.welcome { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: radial-gradient(ellipse at 40% 25%, #10243c, #080b12 70%); }
+.welcome section { width: min(100%, 540px); background: #0d141ffe; padding: clamp(22px,5vw,44px); border: 1px solid #263b54; border-radius: 14px; box-shadow: 0 18px 64px #03060d88; }
+.welcome h1 { font-size: 28px; margin: 8px 0; }
+.welcome h2 { font-size: 15px; margin: 28px 0 12px; }
+.welcome p { color: #aabdd0; font-size: 13px; line-height: 1.6; }
+.welcome .eyebrow { margin-top: 24px; font-size: 11px; color: #7dd3fc; }
+.choices,.saved-galaxy { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.choices { margin-top: 26px; }
+.welcome .button { padding: 12px; font-size: 13px; flex: auto; overflow-wrap: anywhere; }
+.saved-galaxy .button:first-child { text-align: left; }
+.saved-galaxy .text-button { flex: none; }
+.library-error { position: fixed; z-index: 200; bottom: 8px; left: 5%; width: 90%; background: #512536; padding: 12px; font-size: 13px; }
+.library-error button { margin-left: 8px; }
+
+.launch-guide { padding: 0 12px; font-size: 12px; color: #acc6de; }
+.launch-guide button:not(.button) { display: block; text-align: left; width: 100%; padding: 7px; background: #132133; border: none; margin: 3px 0; cursor: pointer; }
+.launch-guide button:hover { color: #7dd3fc; }

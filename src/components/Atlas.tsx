@@ -1,7 +1,8 @@
 import { OrbitSelector } from "./OrbitSelector";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { gridSites, gridSteps, stellarYear, type AtlasMessage, type AtlasRequest, type Site } from "../simulation/atlas";
-import { storageKey } from "../storage";
+import { useContext } from "react";
+import { MapStorage } from "../state/maps";
 import { physics, useAppStore } from "../state/store";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Modal } from "./Modal";
@@ -132,7 +133,7 @@ function Surface({ sites, spacing, place }: { sites: Site[]; spacing: number; pl
 
 type Settings = Omit<AtlasRequest, "config">;
 type MapRun = Settings & { id: string; name: string; basis: string; result: AtlasMessage };
-const mapsKey = storageKey("dsp-rail-sim-maps-v1");
+
 
 // Fine grids can exceed localStorage as JSON. Coordinates follow grid order,
 // so only the two measurement arrays need to be persisted.
@@ -150,11 +151,12 @@ function saveMap(run: MapRun) {
   return { ...run, result: { packed: btoa(binary) } };
 }
 
-function loadMaps(): MapRun[] {
+function loadMaps(saved: ReturnType<typeof saveMap>[]): MapRun[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(mapsKey) ?? "[]");
+
     const runs: MapRun[] = [];
-    for (const { precise, ...run } of saved) {
+    for (const entry of saved) {
+      const { precise, ...run } = entry as MapRun & { precise?: boolean; result: { packed?: string } };
       if (run.result?.packed) {
         const sites = gridSites(run.spacing);
         const binary = atob(run.result.packed);
@@ -163,7 +165,7 @@ function loadMaps(): MapRun[] {
         sites.forEach((s, i) => { s.ratio = values[2*i]; s.drift = values[2*i+1]; });
         run.result = { sites };
       }
-      if (Array.isArray(run.result?.sites) && run.result.sites.length)
+      if ("sites" in run.result && Array.isArray(run.result.sites) && run.result.sites.length)
         runs.push({ ...run, frequency: run.frequency ?? (precise ? 60 : 4) });
     }
     return runs;
@@ -229,7 +231,9 @@ export function AtlasRuns({ open, setOpen, showCalc }: {
   const config = useAppStore(s => s.config);
   // A scan substitutes its own sampling grid for all installed ejectors.
   const basis = physics({ ...config, launchers: [] });
-  const [runs, setRuns] = useState<MapRun[]>(loadMaps);
+  const storage = useContext(MapStorage);
+  const [runs, setRuns] = useState<MapRun[]>(() => loadMaps(storage.maps as ReturnType<typeof saveMap>[]));
+  const persisted = useRef(new Set(runs.map(r => r.id)));
   const [selected, select] = useState<string | null>(null);
   const current = runs.find(r => r.id === selected);
   const active = runs.find(r => "progress" in r.result && r.basis === basis);
@@ -256,10 +260,17 @@ export function AtlasRuns({ open, setOpen, showCalc }: {
   }, [active?.id, basis]);
 
   useEffect(() => {
-    if (active) return;
-    try { localStorage.setItem(mapsKey, JSON.stringify(runs.filter(r => "sites" in r.result).map(saveMap))); }
-    catch { useAppStore.getState().setError("Could not save surface maps. Delete older maps to free space."); }
-  }, [runs, active]);
+    for (const run of runs) {
+      if (!("sites" in run.result) || persisted.current.has(run.id)) continue;
+      persisted.current.add(run.id);
+      storage.save(run.id, saveMap(run));
+    }
+    for (const id of persisted.current) {
+      if (runs.some(r => r.id === id)) continue;
+      persisted.current.delete(id);
+      storage.save(id);
+    }
+  }, [runs, storage]);
 
   const start = (settings: Settings) => {
     const id = crypto.randomUUID();

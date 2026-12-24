@@ -1,7 +1,8 @@
 Orbital catalog uses DoubleUTH/DSP-Seed-Finder (Apache-2.0)
 https://github.com/DoubleUTH/DSP-Seed-Finder/tree/c050ff02ac59923ae318e04c613c98ecf92ee9f8
 Changes: custom WASM entry point, public orbital inclination accessor,
-single-precision giant rotation multiplier, quarter-power rounding and raw luminosity.
+single-precision giant rotation multiplier, quarter-power rounding raw luminosity,
+stars' mass rounding, spectral clamp, remnant luminosity and inclination.
 The simulator's public-domain dedication excludes third-party code.
 The Rust libraries below are used under their respective license terms.
 

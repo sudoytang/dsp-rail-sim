@@ -47,14 +47,9 @@ namespace EjectorHarness
             OutRoot = Path.Combine(gameRoot, "GameData", "harness-out");
             harmony = new Harmony("dev.dspverify.ejectorharness");
             var args = System.Environment.GetCommandLineArgs();
-            referenceOnly = System.Array.IndexOf(args, "-dspReference") >= 0;
-            if (referenceOnly)
-            {
-                harmony.Patch(AccessTools.Method(typeof(GameData), "Import"),
-                    postfix: new HarmonyMethod(typeof(Plugin), nameof(RecordLoad)));
-                return;
-            }
-            int runArg = System.Array.IndexOf(args, "-dspExperiment");
+            int captureArg = System.Array.IndexOf(args, "-dspReferenceRun");
+            referenceOnly = captureArg >= 0 || System.Array.IndexOf(args, "-dspReference") >= 0;
+            int runArg = referenceOnly ? captureArg : System.Array.IndexOf(args, "-dspExperiment");
             if (runArg >= 0)
             {
                 string run = System.Guid.ParseExact(args[runArg + 1], "N").ToString("N");
@@ -65,6 +60,13 @@ namespace EjectorHarness
                 harmony.Patch(AccessTools.Method(typeof(GameConfig), "InitOverrideDocumentFolder"),
                     postfix: new HarmonyMethod(typeof(Plugin), nameof(RedirectDocuments)));
                 RedirectDocuments();
+            }
+
+            if (referenceOnly)
+            {
+                harmony.Patch(AccessTools.Method(typeof(GameData), "Import"),
+                    postfix: new HarmonyMethod(typeof(Plugin), nameof(RecordLoad)));
+                return;
             }
 
             MethodBase ejectorUpdate = typeof(EjectorComponent).GetMethod("InternalUpdate");
@@ -85,15 +87,6 @@ namespace EjectorHarness
 
         private void Update()
         {
-            if (referenceOnly)
-            {
-                if (DSPGame.MenuDemoLoaded || !GameMain.isRunning || loaded == null ||
-                    !ReferenceEquals(loaded, GameMain.data) || ReferenceEquals(loaded, lastData)) return;
-                lastData = loaded;
-                try { GalaxyReference.Write(loaded, savedTick, OutRoot); }
-                catch (System.Exception error) { Log.LogError(error.GetType().Name); }
-                return;
-            }
             if (unattendedRoot != null && !worldRequested)
             {
                 // The menu becomes active while model prefabs are still loading.
@@ -108,6 +101,13 @@ namespace EjectorHarness
                 {
                     if (!string.Equals(actual, expected, System.StringComparison.OrdinalIgnoreCase))
                         throw new System.Exception("Unexpected save folder");
+                    if (referenceOnly)
+                    {
+                        if (!File.Exists(Path.Combine(expected, "reference.dsv")))
+                            throw new System.Exception("Missing isolated test fixture");
+                        DSPGame.StartGame("reference");
+                        return;
+                    }
                     var config = JsonConvert.DeserializeObject<Scenario>(File.ReadAllText(ScenarioPath));
                     if (!config.enabled || config.galaxySeed < 0 || config.galaxySeed >= 100000000
                         || config.starCount < 32 || config.starCount > 64)
@@ -123,6 +123,20 @@ namespace EjectorHarness
                 catch (System.Exception e)
                 {
                     Log.LogError(e);
+                    Application.Quit();
+                }
+                return;
+            }
+            if (referenceOnly)
+            {
+                if (DSPGame.MenuDemoLoaded || !GameMain.isRunning || loaded == null ||
+                    !ReferenceEquals(loaded, GameMain.data) || ReferenceEquals(loaded, lastData)) return;
+                lastData = loaded;
+                try { GalaxyReference.Write(loaded, savedTick, OutRoot); }
+                catch (System.Exception error) { Log.LogError(error.GetType().Name); }
+                if (unattendedRoot != null)
+                {
+                    GameSave.dontSaveToLastExit = true;
                     Application.Quit();
                 }
                 return;

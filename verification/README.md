@@ -245,3 +245,20 @@ IDs, counts, order and flags must agree exactly. Dynamic fields are planet posit
 spin quaternions and runtime slots. Absolute tolerances are 0.01 m in universe
 coordinates and 1e-5 in other native units. Missing fields must be explicit nulls.
 Compiling the plugin alone does not establish support for a build.
+
+For unattended capture, install the rebuilt plugin in the isolated test copy,
+then run `./verification/run-reference.ps1 -Save <trusted-test-save.dsv>`.
+This stages a temporary copy in a unique profile, opens it with the game's
+load API, disables the exit save and removes the temporary input in a finally
+block. Keep the generated profile and logs out of source control. Use only
+trusted vanilla test data. Never load an untrusted save in the game.
+
+Run `node verification/scripts/compare_catalog.mjs <reference.json>` to compare
+the WASM catalog independently of construction extraction. Two captures of
+one local test save agreed on all static fields. There were 64 stars, 243
+bodies, one orbit and ten Ejectors on one host. The generator matched all
+IDs, counts, parents, spin directions, body radii and angles. Maximum
+differences were 0.03815 m orbital radius, 0.01337 s orbital period,
+0.00118 s spin period, 9.85e-7 stellar radius coefficient and 2.88e-6 raw
+luminosity. These are observed errors on that file only. A multi-host,
+multi-star construction comparison is still required for save support.

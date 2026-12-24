@@ -32,7 +32,8 @@ public static class DspDesktop {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
 
-    public static void Run(string root,Guid run,int seconds) {
+    public static void Run(string root,Guid run,int seconds) { Run(root,run,seconds,false); }
+    public static void Run(string root,Guid run,int seconds,bool reference) {
         string id = run.ToString("N");
         string name = "DSP_" + id;
         IntPtr desktop = CreateDesktop(name,IntPtr.Zero,IntPtr.Zero,0,0x1ff,IntPtr.Zero);
@@ -40,7 +41,7 @@ public static class DspDesktop {
         try {
             Startup si = new Startup {size=Marshal.SizeOf(typeof(Startup)), desktop=name};
             ProcessInfo pi;
-            var args = new StringBuilder("DSPGAME.exe -dspExperiment " + id +
+            var args = new StringBuilder("DSPGAME.exe " + (reference ? "-dspReferenceRun " : "-dspExperiment ") + id +
                 " -screen-fullscreen 0 -logFile GameData/automation/" + id + "/player.log");
             if(!CreateProcess(System.IO.Path.Combine(root,"DSPGAME.exe"),args,IntPtr.Zero,IntPtr.Zero,
                 false,0x4000,IntPtr.Zero,root,ref si,out pi)) throw new Win32Exception();

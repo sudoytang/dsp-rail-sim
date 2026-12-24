@@ -1,3 +1,4 @@
+import { generate } from "../src/simulation/generate";
 import { readFileSync } from "node:fs";
 import { scanCalcJob } from "../src/simulation/windows";
 import { LaunchSimulation } from "../src/simulation/launchSimulation";
@@ -32,11 +33,18 @@ it("keeps game longitude independent of the initial spin phase", () => {
 const replays = ["angelstern-short", "angelstern-groups", "comae-short"].map(name => {
   const load = (file: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}/${file}.json`, import.meta.url), "utf8"));
   const meta = load("meta");
-  return { name, file: name + "/shots.csv", world: load("world"), duration: meta.durationTicks, count: meta.totalShots };
+  return { seed: meta.galaxySeed, name, file: name + "/shots.csv", world: load("world"), duration: meta.durationTicks, count: meta.totalShots };
 });
 
-it.each(replays)("matches every $name shot and per-machine CALC total after rewind", ({ world, duration, file, count }) => {
+it.each(replays)("matches every $name shot and per-machine CALC total after rewind", async ({ seed, world, duration, file, count }) => {
   const config = parseConfig(JSON.stringify(world));
+  if (process.env.DSP_GENERATED === "1") {
+    const bytes = readFileSync(new URL("../src/simulation/catalog.wasm", import.meta.url));
+    const [system] = await generate({ seed, starCount: 64, epochTick: config.epochTick!, algorithm: 20200403 },
+      new Uint8Array(bytes).buffer);
+    config.bodies = system.config.bodies;
+    config.star = system.config.star;
+  }
   const sim = new LaunchSimulation(config);
   const expected = readFileSync(new URL("./fixtures/" + file, import.meta.url), "utf8")
     .trim().split(/\r?\n/).slice(1);

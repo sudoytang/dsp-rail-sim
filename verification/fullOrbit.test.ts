@@ -1,3 +1,4 @@
+import { generate } from "../src/simulation/generate";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { expect, it } from "vitest";
@@ -25,12 +26,19 @@ const cases = [
 
 // Drive a single continuous simulation from initial conditions. Observations are
 // only read for comparison and never fed back to correct the predicted state.
-it.each(cases)("%s covers every solid planet for at least one stellar year", (folder, seed) => {
+it.each(cases)("%s covers every solid planet for at least one stellar year", async (folder, seed) => {
   const read = (file: string) => readFileSync(new URL("./fixtures/" + folder + "/" + file, import.meta.url));
   const rows = (name: string) => gunzipSync(read(name + ".csv.gz")).toString("utf8")
     .trim().split(/\r?\n/).slice(1).map(line => line.split(",").map(Number));
   const meta: Meta = JSON.parse(read("meta.json").toString());
   const config = parseConfig(read("world.json").toString());
+  if (process.env.DSP_GENERATED === "1") {
+    const bytes = readFileSync(new URL("../src/simulation/catalog.wasm", import.meta.url));
+    const [system] = await generate({ seed, starCount: 64, epochTick: config.epochTick!, algorithm: 20200403 },
+      new Uint8Array(bytes).buffer);
+    config.bodies = system.config.bodies;
+    config.star = system.config.star;
+  }
   expect(meta.galaxySeed).toBe(seed);
   expect(config.epochTick).toBe(meta.setupTick);
   expect(meta.sampleTicks).toBe(6);

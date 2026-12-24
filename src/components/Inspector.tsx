@@ -10,8 +10,8 @@ import { PencilIcon } from "./icons";
 import { METERS_PER_AU } from "../simulation/constants";
 import { formatDuration } from "../format";
 
-export function Inspector({ openMap }: { openMap: () => void }) {
-  const [editing, setEditing] = useState(false);
+export function Inspector({ openMap, initialEdit = false }: { initialEdit?: boolean; openMap: () => void }) {
+  const [editing, setEditing] = useState(initialEdit);
   const config = useAppStore((state) => state.config);
   const selection = useAppStore((state) => state.selection);
   const updateConfig = useAppStore((state) => state.updateConfig);

@@ -8,6 +8,7 @@ test("renders WebGL and calculates multiple EM-Rail Ejectors in a worker", async
     if (message.type() === "error" && /WebGLProgram|Shader Error/.test(message.text())) errors.push(message.text());
   });
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   await expect(page.getByRole("heading", { name: "EM-Rail Ejector Simulator" })).toBeVisible();
   await expect(page.locator("canvas")).toBeVisible();
   await expect(page.locator(".live-status strong")).toHaveText(/^(READY TO LAUNCH|LAUNCH BLOCKED)$/);
@@ -60,6 +61,7 @@ test("renders WebGL and calculates multiple EM-Rail Ejectors in a worker", async
 
 test("resizes the object panel by dragging", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   const panel = page.locator(".hierarchy-panel");
   const resizer = page.locator(".sidebar-resizer");
   const before = await panel.evaluate((element) => element.getBoundingClientRect().width);
@@ -78,6 +80,7 @@ test("resizes the object panel by dragging", async ({ page }) => {
 
 test("collapses and expands the Ejector group under a body", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   const toggle = page.getByRole("button", { name: "Collapse Ejectors on Terran I" });
   await expect(toggle).toBeVisible();
   await expect(page.getByRole("button", { name: "EM-Rail Ejector 1 EJECTOR", exact: true })).toBeVisible();
@@ -90,6 +93,7 @@ test("collapses and expands the Ejector group under a body", async ({ page }) =>
 
 test("keeps CALC open until Inspect is requested", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   await page.getByRole("tab", { name: "CALC", exact: true }).click();
   await expect(page.getByRole("tab", { name: "CALC", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Giant II GIANT", exact: true }).click();
@@ -101,6 +105,7 @@ test("keeps CALC open until Inspect is requested", async ({ page }) => {
 
 test("selects an object from anywhere in its row", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   const row = page.locator(".tree-row").filter({ hasText: "Giant II" });
   const box = await row.boundingBox();
   expect(box).not.toBeNull();
@@ -110,6 +115,7 @@ test("selects an object from anywhere in its row", async ({ page }) => {
 
 test("adapts availability scope to the selected object", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   await page.getByRole("button", { name: "Manage", exact: true }).click();
   await page.getByRole("button", { name: "Add Ejector to Satellite II-a" }).click();
   await page.getByRole("button", { name: "Apply", exact: true }).click();
@@ -126,6 +132,7 @@ test("adapts availability scope to the selected object", async ({ page }) => {
 
 test("uses the Dyson Swarm orbit matrix and confirms deletion", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   await expect(page.locator(".cloud-tile")).toHaveCount(20);
   await expect(page.locator(".cloud-tile:not([disabled])")).toHaveCount(2);
   await page.getByRole("button", { name: "Select Dyson Swarm II, orbit 2", exact: true }).click();
@@ -152,6 +159,7 @@ test("uses the Dyson Swarm orbit matrix and confirms deletion", async ({ page })
 
 test("edits objects through parameter dialogs and confirms deletion", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   await page.getByRole("button", { name: "Manage", exact: true }).click();
   await page.getByRole("button", { name: "Add object to Alpha" }).click();
   await page.getByLabel("Object type").selectOption("giant");
@@ -184,6 +192,7 @@ test("edits objects through parameter dialogs and confirms deletion", async ({ p
 
 test("exports AU distances and imports the configuration", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const download = await downloadPromise;
@@ -203,6 +212,7 @@ test("exports AU distances and imports the configuration", async ({ page }) => {
 
 test("calculates, inspects and invalidates a surface map", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   await page.getByRole("tab", { name: "CALC", exact: true }).click();
   await page.getByRole("button", { name: "Surface availability map" }).click();
   const dialog = page.getByRole("dialog", { name: "Surface availability" });
@@ -225,6 +235,7 @@ test("calculates, inspects and invalidates a surface map", async ({ page }) => {
 
 test("places a sampled site and compares stored runs after a reload", async ({page}) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   const calc = page.getByRole("tab", {name:"CALC", exact:true});
   await calc.click();
   await page.locator(".calc-section .atlas-open").click();
@@ -260,6 +271,7 @@ test("places a sampled site and compares stored runs after a reload", async ({pa
 
 test("opens a satellite as information and keeps its map in CALC", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   await page.getByRole("button", { name: "Satellite II-a SATELLITE", exact: true }).click();
   await expect(page.locator(".inspector-section input")).toHaveCount(0);
   await page.locator(".planet-info").getByRole("button", { name: "Edit", exact: true }).click();
@@ -291,6 +303,7 @@ test("opens a satellite as information and keeps its map in CALC", async ({ page
 
 test("selects and restores a 1° map and cancels a detailed scan", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   await page.getByRole("button", { name: "Terran I TERRESTRIAL", exact: true }).click();
   await page.locator(".planet-info").getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByLabel("Orbital period").fill("10");
@@ -324,6 +337,7 @@ test("selects and restores a 1° map and cancels a detailed scan", async ({ page
 test("validates draft values, confirms inspector deletion and seeks beyond one hour", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Explore demo" }).click();
   await expect(page.locator(".live-status")).toBeVisible();
   await page.getByRole("button", { name: "Labels" }).click();
   await expect(page.locator(".scene-tags")).toContainText("Orbit 1");

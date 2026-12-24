@@ -1,0 +1,123 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import App from "./App";
+import { createBlankConfig, createDspConfig } from "./simulation/config";
+import { createGalaxy, type Galaxy } from "./simulation/galaxy";
+import { parseConfig } from "./simulation/io";
+import { openLibrary, type Library, type Session } from "./state/library";
+import { MapStorage } from "./state/maps";
+import { hydrate, useAppStore } from "./state/store";
+import { storageKey } from "./storage";
+
+const backup = "Storage unavailable. Export your active system before leaving this page.";
+
+export function Workspace() {
+  const [library, setLibrary] = useState<Library>();
+  const [session, setSession] = useState<Session | null>(null);
+  const [recent, setRecent] = useState<Galaxy[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [problem, setProblem] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+  const lock = useRef(false);
+
+  async function run(action: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setProblem("");
+    try { await action(); }
+    catch (error) { setProblem(String(error) + " Your existing data was kept. Retry or import a backup."); }
+    finally { lock.current = false; setBusy(false); }
+  }
+
+  useEffect(() => {
+    void run(async () => {
+      const db = await openLibrary();
+      setLibrary(db);
+      setRecent(await db.list());
+      const restored = await db.restore();
+      if (restored) setSession(restored);
+    });
+  }, []);
+
+  async function create(source: Galaxy["source"], config: Session["config"]) {
+    const galaxy = createGalaxy(source, [{ index: 0, config }]);
+    if (library) await library.create(galaxy, [config]);
+    try { localStorage.setItem(storageKey("dsp-rail-sim-tab"), "setup"); } catch { /* private browsing */ }
+    setSession({ galaxy, baseline: config, config, jobs: [], reports: {}, maps: [] });
+  }
+
+  const pick = () => file.current?.click();
+  return <>
+    <input type="file" hidden ref={file} accept=".json,application/json" onChange={event => {
+      const selected = event.target.files?.[0];
+      event.target.value = "";
+      if (selected) void run(async () => create("json", parseConfig(await selected.text())));
+    }} />
+    {problem && <div className="library-error" role="alert">{problem}
+      <button className="button secondary" onClick={() => location.reload()}>Retry</button>
+      <button className="button secondary" onClick={() => setProblem("")}>Dismiss</button>
+    </div>}
+    {session ? <Editor key={JSON.stringify([session.galaxy.id, session.galaxy.active])}
+      session={session} library={library} pick={pick} reset={() => void run(async () => {
+        if (library) {
+          await library.select(null);
+          setRecent(await library.list());
+        }
+        setSession(null);
+      })} /> :
+      <main className="welcome">
+        <section>
+          <div className="brand-mark"><span /></div>
+          <p className="eyebrow">EM-RAIL EJECTOR SIMULATOR</p>
+          <h1>{busy ? "Opening library…" : "Choose a galaxy"}</h1>
+          {!busy && <>
+            <p>{library ? "Plans stay in this browser. Export a copy before clearing site data." : backup}</p>
+            <div className="choices">
+              <button className="button primary" onClick={() => void run(() => create("manual", createBlankConfig()))}>Create empty</button>
+              <button className="button secondary" onClick={() => void run(() => create("demo", createDspConfig()))}>Explore demo</button>
+              <button className="button secondary" onClick={pick}>Import JSON</button>
+            </div>
+            {!!recent.length && <h2>Saved galaxies</h2>}
+            {recent.map(g => <div className="saved-galaxy" key={g.id}>
+              <button className="button secondary" onClick={() => void run(async () => {
+                const next = await library!.load(g);
+                await library!.select(g);
+                setSession(next);
+              })}>{g.stars.find(s => s.id === g.active)?.name} · {g.source} · {g.id.slice(0, 6)}</button>
+              <button className="button text-button" onClick={() => {
+                if (confirm("Delete this galaxy, its plans, maps and reports permanently?")) void run(async () => {
+                  await library!.remove(g.id);
+                  setRecent(await library!.list());
+                });
+              }}>Delete</button>
+            </div>)}
+          </>}
+        </section>
+      </main>}
+  </>;
+}
+
+function Editor({ session, library, reset, pick }: {
+  session: Session; library?: Library; reset: () => void; pick: () => void;
+}) {
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(!library);
+  useLayoutEffect(() => {
+    hydrate(session);
+    setReady(true);
+    if (!library) return;
+    // Enqueue writes before switching systems, never look up the active ID asynchronously.
+    return useAppStore.subscribe(({ config, calcJobs, reports }, previous) => {
+      if (previous.config === config && previous.calcJobs === calcJobs && previous.reports === reports) return;
+      void library.save(session, config, calcJobs, reports).catch(() => setFailed(true));
+      Object.assign(session, { config, jobs: calcJobs, reports });
+    });
+  }, [library, session]);
+  if (!ready) return null;
+  return <MapStorage.Provider value={{ maps: session.maps, save: (id, value) => {
+    void library?.map(session.galaxy, id, value).catch(() => setFailed(true));
+  } }}>
+    {failed && <div className="library-error" role="alert">{backup}</div>}
+    <App session={session} reset={reset} importJSON={pick} />
+  </MapStorage.Provider>;
+}

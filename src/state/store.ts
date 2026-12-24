@@ -1,8 +1,8 @@
-import { storageKey } from "../storage";
+import type { Session } from "./library";
 import { create } from "zustand";
 import { retainRun } from "../simulation/reports";
-import { createDspConfig } from "../simulation/config";
-import { parseConfig } from "../simulation/io";
+import { createBlankConfig } from "../simulation/config";
+
 import type {
   BodyParameters,
   CalcJob,
@@ -63,23 +63,27 @@ function matches(report: CalcReport | undefined, config: SimulationConfig) {
   return report?.world && report.engineVersion === "dsp-1" && physics(report.world) === physics(config);
 }
 
-const initialConfig = loadInitialConfig();
-const initialCalcJobs = loadCalcJobs();
-const initialCalcReports = loadCalcReports(initialCalcJobs);
+export function hydrate({ config, jobs, reports, galaxy }: Session) {
+  const first = config.launchers[0];
+  useAppStore.setState({
+    config, calcJobs: jobs, reports, visibilities: {}, currentTimeSeconds: 0, playbackSpeed: 30,
+    playing: galaxy.source === "demo", error: null,
+    selection: first ? { type: "launcher", id: first.id } : { type: "star", id: "star" },
+    calcRuns: Object.fromEntries(jobs.map(job => [job.id, matches(reports[job.id], config)
+      ? { status: "completed", progress: 1 } : { status: "outdated", progress: 0 }])),
+  });
+}
 
 export const useAppStore = create<AppState>((set, get) => ({
-  config: initialConfig,
-  selection: initialConfig.launchers[0] ? { type: "launcher", id: initialConfig.launchers[0].id } : { type: "star", id: "star" },
+  config: createBlankConfig(),
+  selection: { type: "star", id: "star" },
   currentTimeSeconds: 0,
-  playing: true,
+  playing: false,
   playbackSpeed: 30,
   visibilities: {},
-  calcJobs: initialCalcJobs,
-  calcRuns: Object.fromEntries(initialCalcJobs.map((job) => [
-    job.id,
-    matches(initialCalcReports[job.id], initialConfig) ? { status: "completed" as const, progress: 1 } : { status: "outdated" as const, progress: 0 },
-  ])),
-  reports: initialCalcReports,
+  calcJobs: [],
+  calcRuns: {},
+  reports: {},
   error: null,
   setSelection: (selection) => set({ selection }),
   setCurrentTime: (currentTimeSeconds) => set({ currentTimeSeconds }),
@@ -178,34 +182,4 @@ function sanitizeCalcJobs(jobs: CalcJob[], config: SimulationConfig): CalcJob[] 
     ...job,
     entries: job.entries.filter((entry) => launcherIds.has(entry.launcherId)),
   }));
-}
-
-function loadInitialConfig(): SimulationConfig {
-  try {
-    const stored = localStorage.getItem(storageKey("dsp-rail-sim-config"));
-    return stored ? parseConfig(stored) : createDspConfig();
-  } catch {
-    return createDspConfig();
-  }
-}
-
-function loadCalcJobs(): CalcJob[] {
-  try {
-    const stored = localStorage.getItem(storageKey("dsp-rail-sim-calc-jobs"));
-    const jobs = stored ? JSON.parse(stored) as CalcJob[] : [];
-    return Array.isArray(jobs) ? jobs : [];
-  } catch {
-    return [];
-  }
-}
-
-function loadCalcReports(jobs: CalcJob[]): Record<string, CalcReport> {
-  try {
-    const stored = localStorage.getItem(storageKey("dsp-rail-sim-calc-reports"));
-    const reports = stored ? JSON.parse(stored) as Record<string, CalcReport> : {};
-    const jobIds = new Set(jobs.map((job) => job.id));
-    return Object.fromEntries(Object.entries(reports).filter(([jobId, report]) => jobIds.has(jobId) && report && Array.isArray(report.launchers)));
-  } catch {
-    return {};
-  }
 }

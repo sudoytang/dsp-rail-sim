@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { gridSites, gridSteps, stellarYear, type AtlasMessage, type AtlasRequest, type Site } from "../simulation/atlas";
 import { useContext } from "react";
 import { MapStorage } from "../state/maps";
-import { physics, useAppStore } from "../state/store";
+import { mapBasis } from "../simulation/dependencies";
+import { useAppStore } from "../state/store";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Modal } from "./Modal";
 import "./atlas.css";
@@ -166,7 +167,7 @@ function loadMaps(saved: ReturnType<typeof saveMap>[]): MapRun[] {
         run.result = { sites };
       }
       // Older maps included the star radius and version in their comparison key.
-      if (run.basis && JSON.parse(run.basis).version === 3) run.basis = physics(JSON.parse(run.basis));
+      if (run.basis) run.basis = mapBasis(JSON.parse(run.basis), run.slot);
       if ("sites" in run.result && Array.isArray(run.result.sites) && run.result.sites.length)
         runs.push({ ...run, frequency: run.frequency ?? (precise ? 60 : 4) });
     }
@@ -232,18 +233,18 @@ export function AtlasRuns({ open, setOpen, showCalc }: {
 }) {
   const config = useAppStore(s => s.config);
   // A scan substitutes its own sampling grid for all installed ejectors.
-  const basis = physics({ ...config, launchers: [] });
+  const basis = useMemo(() => new Map([0, ...config.clouds.map(c => c.slot)].map(slot => [slot, mapBasis(config, slot)])), [config]);
   const storage = useContext(MapStorage);
   const [runs, setRuns] = useState<MapRun[]>(() => loadMaps(storage.maps as ReturnType<typeof saveMap>[]));
   const persisted = useRef(new Set(runs.map(r => r.id)));
   const [selected, select] = useState<string | null>(null);
   const current = runs.find(r => r.id === selected);
-  const active = runs.find(r => "progress" in r.result && r.basis === basis);
+  const active = runs.find(r => "progress" in r.result && r.basis === basis.get(r.slot));
   const cancelScan = (id: string) => setRuns(prev => prev.map(r => r.id === id ? { ...r, result: { error: "Scan cancelled." } } : r));
   const remove = (id: string) => setRuns(prev => prev.filter(r => r.id !== id));
 
   useEffect(() => {
-    setRuns(prev => prev.map(r => "progress" in r.result && r.basis !== basis
+    setRuns(prev => prev.map(r => "progress" in r.result && r.basis !== basis.get(r.slot)
       ? { ...r, result: { error: "System changed. Start a new scan." } } : r));
   }, [basis]);
 
@@ -259,7 +260,7 @@ export function AtlasRuns({ open, setOpen, showCalc }: {
     const { bodyId, slot, years, spacing, frequency } = active;
     task.postMessage({ config, bodyId, slot, years, spacing, frequency });
     return () => { disposed = true; task.terminate(); };
-  }, [active?.id, basis]);
+  }, [active?.id]);
 
   useEffect(() => {
     for (const run of runs) {
@@ -277,12 +278,12 @@ export function AtlasRuns({ open, setOpen, showCalc }: {
   const start = (settings: Settings) => {
     const id = crypto.randomUUID();
     const name = config.bodies.find(b => b.id === settings.bodyId)!.name;
-    setRuns(prev => [{ ...settings, id, name, basis, result: { progress: 0 } }, ...prev]);
+    setRuns(prev => [{ ...settings, id, name, basis: basis.get(settings.slot)!, result: { progress: 0 } }, ...prev]);
     select(id);
     showCalc();
   };
   return <>
-    {runs.map(run => <MapCard key={run.id} run={run} outdated={run.basis !== basis}
+    {runs.map(run => <MapCard key={run.id} run={run} outdated={run.basis !== basis.get(run.slot)}
       onCancel={() => cancelScan(run.id)}
       onRepeat={!active && config.bodies.some(b => b.id === run.bodyId && b.kind === "rocky") &&
         config.clouds.some(c => !run.slot || c.slot === run.slot) && (run.frequency !== 60 || config.epochTick !== undefined)

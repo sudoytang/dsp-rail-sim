@@ -227,3 +227,21 @@ Timings depend on hardware. Longer years, finer grids and multiple revolutions
 can take minutes. The two-half comparison describes variation across the
 observation window. An exact recurring configuration would also require
 commensurate rotation, satellite and occluder periods and matching machine state.
+
+## Read-only save reference (#34)
+
+Launch the isolated test copy with `-dspReference` and load a vanilla test save.
+This option takes precedence over experiment arguments. Only the GameData.Import
+observer is installed. It records the saved tick. The first running frame writes
+one anonymous reference under GameData/harness-out per loaded game. Generated
+star and body IDs replace names. There is no automatic load, save or exit.
+Keep output local and inspect any proposed fixtures for identifying information.
+
+Normalize candidates to the same ordered projection (star index, native body
+order, slot, host and pool order). Run
+`python verification/scripts/reference_diff.py expected.json candidate.json --static`
+first, then omit `--static` with a candidate sampled at the capture tick. Saved tick,
+IDs, counts, order and flags must agree exactly. Dynamic fields are planet positions,
+spin quaternions and runtime slots. Absolute tolerances are 0.01 m in universe
+coordinates and 1e-5 in other native units. Missing fields must be explicit nulls.
+Compiling the plugin alone does not establish support for a build.

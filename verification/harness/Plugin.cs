@@ -24,6 +24,15 @@ namespace EjectorHarness
         private float lastProgressLog;
         private static string unattendedRoot;
         private bool worldRequested;
+        private bool referenceOnly;
+        private static GameData loaded;
+        private static long savedTick;
+
+        private static void RecordLoad(GameData __instance)
+        {
+            loaded = __instance;
+            savedTick = GameMain.gameTick;
+        }
 
         private static void RedirectDocuments()
         {
@@ -38,6 +47,13 @@ namespace EjectorHarness
             OutRoot = Path.Combine(gameRoot, "GameData", "harness-out");
             harmony = new Harmony("dev.dspverify.ejectorharness");
             var args = System.Environment.GetCommandLineArgs();
+            referenceOnly = System.Array.IndexOf(args, "-dspReference") >= 0;
+            if (referenceOnly)
+            {
+                harmony.Patch(AccessTools.Method(typeof(GameData), "Import"),
+                    postfix: new HarmonyMethod(typeof(Plugin), nameof(RecordLoad)));
+                return;
+            }
             int runArg = System.Array.IndexOf(args, "-dspExperiment");
             if (runArg >= 0)
             {
@@ -69,6 +85,15 @@ namespace EjectorHarness
 
         private void Update()
         {
+            if (referenceOnly)
+            {
+                if (DSPGame.MenuDemoLoaded || !GameMain.isRunning || loaded == null ||
+                    !ReferenceEquals(loaded, GameMain.data) || ReferenceEquals(loaded, lastData)) return;
+                lastData = loaded;
+                try { GalaxyReference.Write(loaded, savedTick, OutRoot); }
+                catch (System.Exception error) { Log.LogError(error.GetType().Name); }
+                return;
+            }
             if (unattendedRoot != null && !worldRequested)
             {
                 // The menu becomes active while model prefabs are still loading.

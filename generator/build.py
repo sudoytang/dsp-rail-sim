@@ -29,6 +29,31 @@ planet.write_text(planet.read_text(encoding="utf8").replace("self.get_orbital_ra
 star = stage / "data/star.rs"
 star.write_text(star.read_text(encoding="utf8").replace(
     "(real.powf(0.33) * 1000.0).round_ties_even() / 1000.0", "real"), encoding="utf8")
+# Compatibility corrections measured against the loaded 64-star test save.
+def patch(path, substitutions):
+    source = path.read_text(encoding="utf8")
+    for old, new in substitutions.items():
+        if old not in source:
+            raise ValueError("Unexpected upstream source")
+        source = source.replace(old, new)
+    path.write_text(source, encoding="utf8")
+
+
+patch(planet, {
+    "if self.star.star_type == StarType::NeutronStar {":
+        "if matches!(self.star.star_type, StarType::NeutronStar | StarType::BlackHole) {",
+})
+patch(star, {
+    "SpectrType::M => -3_f32": "SpectrType::M => -2.4_f32",
+    "StarType::WhiteDwarf => 0.04 * self.age_num1": "StarType::WhiteDwarf => 0.04 * self.age_num2",
+    "(mass_exponent as f64 + (mass_factor - 0.5) * 0.2 + 1.0) as f32":
+        "mass_exponent + ((mass_factor - 0.5) * 0.2) as f32 + 1.0",
+    "(1.0 + mass_random2 * 5.0) as f32": "1.0 + mass_random2 as f32 * 5.0",
+    "(7.0 + mass_random1 * 11.0) as f32": "7.0 + mass_random1 as f32 * 11.0",
+    "(18.0 + mass_random1 * mass_random2 * 30.0) as f32": "18.0 + (mass_random1 * mass_random2) as f32 * 30.0",
+    "self.get_unmodified_mass() * 2.5 * self.age_num2": "self.get_unmodified_mass() * (2.5 * self.age_num2)",
+    "self.get_unmodified_mass() * 0.2 * self.age_num1": "self.get_unmodified_mass() * (0.2 * self.age_num1)",
+})
 target = "wasm32-unknown-unknown"
 subprocess.run(["cargo", "build", "--locked", "--release", "--target", target], cwd=root, check=True)
 shutil.copyfile(root / "target" / target / "release/orbital_catalog.wasm",

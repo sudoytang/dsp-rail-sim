@@ -94,7 +94,7 @@ function Overview({ session, switchStar, close }: { session: Session; switchStar
   const [filter, setFilter] = useState("");
   const stars = galaxy.stars.filter(s => (s.name + " " + s.id).toLowerCase().includes(search.trim().toLowerCase())
     && (!filter || (filter === "machines" ? s.machines : s.orbits) > 0));
-  return <Modal title={"Galaxy · " + galaxy.id.slice(0, 6)} eyebrow={galaxy.source.toUpperCase()} onClose={close}>
+  return <Modal title={"Galaxy · " + galaxy.id.slice(0, 6)} eyebrow={galaxy.generation ? "SEED " + galaxy.generation.seed : galaxy.source.toUpperCase()} onClose={close}>
     <p className="dialog-description">Editing {session.config.star.name} · {galaxy.active}. Switching stops running jobs and resets the clock.</p>
     <button className="button secondary" onClick={() => downloadConfig(baseline, "AU")}>Export original system</button>
     <div className="star-search">

@@ -1,3 +1,4 @@
+import { produce } from "immer";
 import type { Session } from "./library";
 import { create } from "zustand";
 import { retainRun } from "../simulation/reports";
@@ -115,10 +116,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
   updateConfig: (recipe) => {
-    const config = structuredClone(get().config);
-    recipe(config);
     const previous = get();
-    if (JSON.stringify(config) === JSON.stringify(previous.config)) return;
+    const config = produce(previous.config, recipe);
+    if (config === previous.config) return;
     if (physics(config) === physics(previous.config)) return set({ config });
     const calcRuns = { ...previous.calcRuns };
     for (const job of previous.calcJobs) {

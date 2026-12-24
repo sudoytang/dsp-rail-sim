@@ -65,6 +65,15 @@ export class LaunchSimulation {
     }
   }
 
+  /** Detach an invalidated machine from this live batch, including rewind state. */
+  detach(id: string) {
+    this.launchers.delete(id);
+    this.states.delete(id);
+    for (const snapshot of this.checkpoints.values()) snapshot.delete(id);
+    const index = this.machines.findIndex(m => m.launcher.id === id);
+    if (index >= 0) this.machines.splice(index, 1);
+  }
+
   advanceTo(timeSeconds: number): void {
     if (timeSeconds < this.startSeconds) throw new Error("Query precedes simulation epoch");
     const targetTick = Math.floor((gameTick(timeSeconds) / GAME_TICKS_PER_SECOND + 1e-9) / this.tickSeconds);

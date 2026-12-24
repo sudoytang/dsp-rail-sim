@@ -23,3 +23,7 @@ export function physics(config: SimulationConfig, selected?: string[]) {
   return JSON.stringify({ epochTick: config.epochTick, bodies: config.bodies, clouds, launchers },
     (key, value) => key === "color" || key === "name" ? undefined : value);
 }
+
+export function mapBasis(config: SimulationConfig, slot: number) {
+  return physics({ ...config, launchers: [], clouds: config.clouds.filter(c => !slot || c.slot === slot) });
+}

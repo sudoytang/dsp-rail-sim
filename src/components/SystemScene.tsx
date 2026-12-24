@@ -7,7 +7,8 @@ import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { bodyOrbitBasis } from "../simulation/dspPose";
 import { launcherState, orbitalBasis, systemState } from "../simulation/astronomy";
-import { LaunchSimulation } from "../simulation/launchSimulation";
+import { physics } from "../simulation/dependencies";
+import type { Snapshot } from "../simulation/live";
 import type { BodyParameters, SimulationConfig, SystemState, VisibilityState } from "../simulation/types";
 import { displayBodyRadius, displayCloudPoint, displayMoonOrbitRadius, displayOrbitRadius, displayStarRadius, toThree } from "../rendering/sceneScale";
 import { Flights } from "../rendering/flights";
@@ -19,6 +20,8 @@ const VISIBILITY_REFRESH_MS = 50;
 
 interface WorldObjects {
   physical: boolean;
+  sun: THREE.Group;
+  orbits: Map<string, Line2>;
   root: THREE.Group;
   bodyMeshes: Map<string, THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>>;
   moonOrbits: Map<string, Line2>;
@@ -36,7 +39,7 @@ export function SystemScene() {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const worldRef = useRef<WorldObjects | null>(null);
-  const fleetRef = useRef<{ simulation: LaunchSimulation; config: SimulationConfig } | null>(null);
+  const rendered = useRef<SimulationConfig | null>(null);
   const timeRef = useRef(useAppStore.getState().currentTimeSeconds);
   const config = useAppStore((state) => state.config);
 
@@ -108,6 +111,12 @@ export function SystemScene() {
     let lastVisibility = 0;
     let lastVisibilityTime = 0;
     let visibilityConfig: SimulationConfig | null = null;
+    let basis = "";
+    let revision = 0;
+    let sent = -1;
+    let pending = false;
+    let worker: Worker | undefined;
+    let dirty = true;
     let latestVisibilities: Record<string, VisibilityState> = {};
     const animate = (now: number) => {
       const delta = previousFrame === undefined ? 0 : Math.max(0, Math.min((now - previousFrame) / 1000, 0.2));
@@ -128,33 +137,61 @@ export function SystemScene() {
           for (const visual of worldRef.current?.launchers.values() ?? []) visual.flights.clear();
           publishedTime = state.currentTimeSeconds;
           lastVisibility = -Infinity;
+          revision++;
+          dirty = true;
         }
         timeRef.current = state.currentTimeSeconds;
       }
       if (worldRef.current) {
         const currentConfig = useAppStore.getState().config;
-        if (visibilityConfig !== currentConfig || timeRef.current < lastVisibilityTime) {
-          latestVisibilities = {};
+        if (visibilityConfig !== currentConfig) {
           visibilityConfig = currentConfig;
-          lastVisibility = 0;
+          const key = physics(currentConfig);
+          if (key !== basis) {
+            basis = key;
+            revision++;
+            dirty = true;
+            latestVisibilities = state.visibilities;
+            lastVisibility = -Infinity;
+          }
         }
         const system = systemState(currentConfig, timeRef.current);
-        const visibilityNeedsRefresh = state.playing || Object.keys(latestVisibilities).length === 0 || Math.abs(timeRef.current - lastVisibilityTime) > 1e-6;
-        if (currentConfig.launchers.length && visibilityNeedsRefresh && now - lastVisibility > VISIBILITY_REFRESH_MS) {
-          try {
-            let fleet = fleetRef.current;
-            if (!fleet || fleet.config !== currentConfig) {
-              fleet = { simulation: new LaunchSimulation(currentConfig, 0), config: currentConfig };
-              fleetRef.current = fleet;
-            }
-            latestVisibilities = fleet.simulation.visibilitySnapshot(timeRef.current);
-            state.setVisibilities(latestVisibilities);
-          } catch (error) {
-            state.setError(String(error));
-            state.setPlaying(false);
+        if (!currentConfig.launchers.length) {
+          worker?.terminate();
+          worker = undefined;
+          pending = false;
+        } else if (!pending && (dirty || state.playing || Math.abs(timeRef.current - lastVisibilityTime) > 1e-6)
+          && now - lastVisibility > VISIBILITY_REFRESH_MS) {
+          if (!worker) {
+            worker = new Worker(new URL("../simulation/live.worker.ts", import.meta.url), { type: "module" });
+            worker.onmessage = ({ data }: MessageEvent<Snapshot>) => {
+              pending = false;
+              const current = useAppStore.getState();
+              if (data.revision !== revision || (current.config !== visibilityConfig && physics(current.config) !== basis)
+                || (!current.playing && current.currentTimeSeconds !== data.time)) return;
+              if ("error" in data) {
+                current.setError(data.error);
+                current.setPlaying(false);
+                return;
+              }
+              latestVisibilities = data.result;
+              current.setVisibilities(data.result);
+            };
+            worker.onerror = event => {
+              state.setError(event.message);
+              state.setPlaying(false);
+              worker?.terminate();
+              worker = undefined;
+              sent = -1;
+              pending = false;
+            };
           }
+          pending = true;
+          dirty = false;
           lastVisibility = now;
           lastVisibilityTime = timeRef.current;
+          worker.postMessage({ revision, time: lastVisibilityTime, config: sent === revision ? undefined : currentConfig });
+          sent = revision;
         }
         updateWorld(worldRef.current, currentConfig, system, motionTime, latestVisibilities);
       }
@@ -181,6 +218,7 @@ export function SystemScene() {
     frame = requestAnimationFrame(animate);
 
     return () => {
+      worker?.terminate();
       cancelAnimationFrame(frame);
       observer.disconnect();
       controls.dispose();
@@ -197,6 +235,12 @@ export function SystemScene() {
     const scene = sceneRef.current;
     if (!scene) return;
     const previous = worldRef.current;
+    const before = rendered.current;
+    rendered.current = config;
+    if (previous && before && previous.physical === physical && geometry(before) === geometry(config)) {
+      for (const c of config.clouds) previous.belts.get(c.id)!.points.material.uniforms.tint.value.set(c.color);
+      return;
+    }
     const width = containerRef.current?.clientWidth || 1;
     const height = containerRef.current?.clientHeight || 1;
     // Reparent live packets before disposing the old world, even when a target is cleared.
@@ -205,7 +249,6 @@ export function SystemScene() {
       scene.remove(previous.root);
       disposeObject(previous.root);
     }
-    if (fleetRef.current?.config !== config) fleetRef.current = null;
     scene.add(worldRef.current.root);
     timeRef.current = useAppStore.getState().currentTimeSeconds;
   }, [config, physical]);
@@ -224,6 +267,13 @@ export function SystemScene() {
   );
 }
 
+function geometry(config: SimulationConfig) {
+  return JSON.stringify([config.star.radiusScale, config.epochTick !== undefined,
+    config.bodies.map(b => [b.id, b.kind, b.parentId, b.surfaceRadiusM, b.orbit.radiusM, b.orbit.inclinationDeg, b.orbit.ascendingNodeDeg]),
+    config.clouds.map(c => [c.id, c.slot, c.radiusM, c.inclinationDeg, c.ascendingNodeDeg]),
+    config.launchers.map(l => l.id)]);
+}
+
 function buildWorld(config: SimulationConfig, width: number, height: number, physical: boolean, previous: WorldObjects | null): WorldObjects {
   const root = new THREE.Group();
   const bodyMeshes = new Map<string, THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>>();
@@ -234,29 +284,39 @@ function buildWorld(config: SimulationConfig, width: number, height: number, phy
   const resolution = new THREE.Vector2(width, height);
   const pickables: THREE.Object3D[] = [];
 
-  const star = new THREE.Mesh(
-    new THREE.SphereGeometry(displayStarRadius(config, physical), 48, 32),
-    photosphere(),
-  );
-  star.userData.selection = { type: "star", id: "star" };
-  root.add(star);
-  pickables.push(star);
-  root.add(corona(displayStarRadius(config, physical)));
+  const sun = previous?.sun ?? new THREE.Group();
+  if (!previous) {
+    const star = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), photosphere());
+    star.userData.selection = { type: "star", id: "star" };
+    sun.add(star, corona(1));
+  }
+  sun.scale.setScalar(displayStarRadius(config, physical));
+  root.add(sun);
+  pickables.push(sun.children[0]);
+  const orbits = new Map<string, Line2>();
 
   for (const body of config.bodies) {
     const basis = config.epochTick === undefined ? orbitalBasis(body.orbit.inclinationDeg, body.orbit.ascendingNodeDeg) : bodyOrbitBasis(body, config);
     const radius = body.parentId ? displayMoonOrbitRadius(body.orbit.radiusM, physical) : displayOrbitRadius(body.orbit.radiusM, physical);
-    const orbit = createOrbitLine(radius, basis.p, basis.q, body.parentId ? "#3b4d63" : "#35465d", 0.85, resolution, lineMaterials, body.parentId ? 1 : 1.15);
+    const key = JSON.stringify([radius, basis, body.parentId]);
+    const old = previous?.orbits.get(body.id);
+    const orbit = old?.userData.key === key ? old : createOrbitLine(radius, basis.p, basis.q, body.parentId ? "#3b4d63" : "#35465d", 0.85, resolution, lineMaterials, body.parentId ? 1 : 1.15);
+    if (old === orbit) lineMaterials.push(orbit.material);
+    orbit.userData.key = key;
+    orbits.set(body.id, orbit);
     root.add(orbit);
     if (body.parentId) moonOrbits.set(body.id, orbit);
-    const material = planetMaterial(body.kind === "giant");
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(displayBodyRadius(body, physical), 32, 24), material);
+    const existing = previous?.bodyMeshes.get(body.id);
+    const mesh = existing?.userData.kind === body.kind ? existing :
+      new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), planetMaterial(body.kind === "giant"));
+    mesh.userData.kind = body.kind;
+    mesh.scale.setScalar(displayBodyRadius(body, physical));
     mesh.userData.selection = { type: "body", id: body.id };
     root.add(mesh);
     bodyMeshes.set(body.id, mesh);
     pickables.push(mesh);
-    const axisGeometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-    const axis = new THREE.Line(axisGeometry, new THREE.LineBasicMaterial({ color: "#7dd3fc", transparent: true, opacity: 0.5 }));
+    const axis = previous?.axes.get(body.id) ?? new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: "#7dd3fc", transparent: true, opacity: 0.5 }));
     root.add(axis);
     axes.set(body.id, axis);
   }
@@ -264,15 +324,26 @@ function buildWorld(config: SimulationConfig, width: number, height: number, phy
   for (const cloud of config.clouds) {
     const basis = orbitalBasis(cloud.inclinationDeg, cloud.ascendingNodeDeg);
     const radius = displayOrbitRadius(cloud.radiusM, physical);
-    const belt = swarm(radius, basis.p, basis.q, cloud.color, cloud.slot);
+    const belt = previous?.belts.get(cloud.id) ?? swarm(1, basis.p, basis.q, cloud.color, cloud.slot);
+    const x = toThree(basis.p), y = toThree(basis.q);
+    belt.plane.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)));
+    belt.points.material.uniforms.tint.value.set(cloud.color);
+    belt.plane.scale.setScalar(radius);
     belt.plane.userData.radius = radius;
     root.add(belt.plane);
     belts.set(cloud.id, belt);
   }
 
-  const timeIsContinuous = useAppStore.getState().currentTimeSeconds > 0;
   const launchers: WorldObjects["launchers"] = new Map();
   for (const item of config.launchers) {
+    const kept = previous?.launchers.get(item.id);
+    if (kept) {
+      if (previous?.physical !== physical) kept.flights.clear();
+      root.add(kept.mesh, kept.upLine, kept.flights.points);
+      pickables.push(kept.mesh);
+      launchers.set(item.id, kept);
+      continue;
+    }
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshBasicMaterial({ color: "#f8fafc" }));
     mesh.userData.selection = { type: "launcher", id: item.id };
     root.add(mesh);
@@ -282,11 +353,11 @@ function buildWorld(config: SimulationConfig, width: number, height: number, phy
       new THREE.LineBasicMaterial({ color: "#e2e8f0" }),
     );
     root.add(upLine);
-    const flights = (previous?.physical === physical && timeIsContinuous ? previous.launchers.get(item.id)?.flights : null) ?? new Flights();
+    const flights = new Flights();
     root.add(flights.points);
     launchers.set(item.id, { mesh, upLine, flights });
   }
-  return { physical, root, bodyMeshes, moonOrbits, axes, belts, lineMaterials, launchers, pickables };
+  return { sun, orbits, physical, root, bodyMeshes, moonOrbits, axes, belts, lineMaterials, launchers, pickables };
 }
 
 function updateWorld(world: WorldObjects, config: SimulationConfig, system: SystemState, motionTime: number, visibilities: Record<string, VisibilityState> | null): void {

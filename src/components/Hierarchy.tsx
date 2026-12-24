@@ -11,7 +11,7 @@ interface DeleteTarget {
   name: string;
 }
 
-export function Hierarchy({ onImport, onExport }: { onImport: () => void; onExport: () => void }) {
+export function Hierarchy({ onImport, onExport, overview }: { overview: () => void; onImport: () => void; onExport: () => void }) {
   const config = useAppStore((state) => state.config);
   const selection = useAppStore((state) => state.selection);
   const setSelection = useAppStore((state) => state.setSelection);
@@ -51,7 +51,7 @@ export function Hierarchy({ onImport, onExport }: { onImport: () => void; onExpo
 
   return (
     <aside className="panel hierarchy-panel">
-      <div className="panel-heading"><div><span className="eyebrow">SYSTEM</span><h2>Objects</h2></div>{editing && <span className="editing-badge">MANAGE</span>}</div>
+      <div className="panel-heading"><div><button className="galaxy-link eyebrow" onClick={overview}>&#8592; Galaxy</button><h2>Objects</h2></div>{editing && <span className="editing-badge">MANAGE</span>}</div>
       <div className="tree" role="tree">
         <ObjectRow selected={selected({ type: "star", id: "star" })} onSelect={() => setSelection({ type: "star", id: "star" })} icon={<span className="object-icon star-icon" />} name={config.star.name} type="STAR" actions={editing && <IconAction label={`Add object to ${config.star.name}`} onClick={() => setAddDialog({ parent: null })}><AddCelestialIcon /></IconAction>} />
         <div className="tree-children">

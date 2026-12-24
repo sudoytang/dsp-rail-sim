@@ -39,26 +39,37 @@ export function Workspace() {
     });
   }, []);
 
-  async function create(source: Galaxy["source"], config: Session["config"]) {
-    const galaxy = createGalaxy(source, [{ index: 0, config }]);
-    if (library) await library.create(galaxy, [config]);
+  async function create(source: Galaxy["source"], config: Session["config"], others: Session["config"][] = []) {
+    if (!library && others.length) throw new Error("Opening multiple systems requires browser storage.");
+    const systems = [config, ...others];
+    const galaxy = createGalaxy(source, systems.map((config, index) => ({ index, config })));
+    if (library) await library.create(galaxy, systems);
     try { localStorage.setItem(storageKey("dsp-rail-sim-tab"), "setup"); } catch { /* private browsing */ }
     setSession({ galaxy, baseline: config, config, jobs: [], reports: {}, maps: [] });
   }
 
   const pick = () => file.current?.click();
   return <>
-    <input type="file" hidden ref={file} accept=".json,application/json" onChange={event => {
-      const selected = event.target.files?.[0];
+    <input type="file" multiple hidden ref={file} accept=".json,application/json" onChange={event => {
+      const selected = Array.from(event.target.files ?? []);
       event.target.value = "";
-      if (selected) void run(async () => create("json", parseConfig(await selected.text())));
+      if (selected.length) void run(async () => {
+        const [first, ...others] = await Promise.all(selected.map(async f => parseConfig(await f.text())));
+        await create("json", first, others);
+      });
     }} />
     {problem && <div className="library-error" role="alert">{problem}
       <button className="button secondary" onClick={() => location.reload()}>Retry</button>
       <button className="button secondary" onClick={() => setProblem("")}>Dismiss</button>
     </div>}
     {session ? <Editor key={JSON.stringify([session.galaxy.id, session.galaxy.active])}
-      session={session} library={library} pick={pick} reset={() => void run(async () => {
+      session={session} library={library} pick={pick} switchStar={active => void run(async () => {
+        if (!library) return;
+        const galaxy = { ...session.galaxy, active };
+        const next = await library.load(galaxy);
+        await library.select(galaxy);
+        setSession(next);
+      })} reset={() => void run(async () => {
         if (library) {
           await library.select(null);
           setRecent(await library.list());
@@ -77,6 +88,7 @@ export function Workspace() {
               <button className="button secondary" onClick={() => void run(() => create("demo", createDspConfig()))}>Explore demo</button>
               <button className="button secondary" onClick={pick}>Import JSON</button>
             </div>
+            <p>Select multiple simulator JSON files with the same epoch to group stars in one galaxy.</p>
             {!!recent.length && <h2>Saved galaxies</h2>}
             {recent.map(g => <div className="saved-galaxy" key={g.id}>
               <button className="button secondary" onClick={() => void run(async () => {
@@ -97,8 +109,8 @@ export function Workspace() {
   </>;
 }
 
-function Editor({ session, library, reset, pick }: {
-  session: Session; library?: Library; reset: () => void; pick: () => void;
+function Editor({ session, library, reset, pick, switchStar }: {
+  switchStar: (id: string) => void; session: Session; library?: Library; reset: () => void; pick: () => void;
 }) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(!library);
@@ -118,6 +130,6 @@ function Editor({ session, library, reset, pick }: {
     void library?.map(session.galaxy, id, value).catch(() => setFailed(true));
   } }}>
     {failed && <div className="library-error" role="alert">{backup}</div>}
-    <App session={session} reset={reset} importJSON={pick} />
+    <App switchStar={library ? switchStar : undefined} session={session} reset={reset} importJSON={pick} />
   </MapStorage.Provider>;
 }
